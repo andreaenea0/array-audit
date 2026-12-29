@@ -14,6 +14,10 @@ audited.
 A useful check after changing a simulation solver, porting CPU code to a GPU,
 changing storage formats or optimizing a large numerical pipeline.
 
+![Three-panel numerical regression example: analytical heat field, small precision errors and one precisely localized injected regression.](docs/heat-diffusion.svg)
+
+*Actual central slice of the synthetic manufactured-solution example below.*
+
 | Instead of | Array Audit provides |
 |---|---|
 | A single all-close boolean | Exact and tolerance counts, maximum errors, first mismatching coordinate |
@@ -85,7 +89,9 @@ solution, not experimental data or a performance comparison against other
 tools. In a reference run (Python 3.12.16, NumPy 2.3.5, Linux CPU), all
 8,388,608 values passed the stated tolerance, despite a maximum absolute
 error of 2.38 × 10⁻⁷; the injected error was the only tolerance failure at
-`[64, 128, 128]`. The script prints timings on your hardware.
+`[64, 128, 128]`. The script prints timings on your hardware. The illustrative figure is generated
+by [examples/plot_heat_diffusion.py](examples/plot_heat_diffusion.py) (optional
+Matplotlib dependency).
 
 ### Tests
 
