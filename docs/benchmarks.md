@@ -12,21 +12,27 @@ limiting cell was `[121, 120, 147]`. Those are different diagnostics.
 
 ```bash
 array-audit demo --frontier --out heat
-python examples/plot_frontier.py heat/heat.json --out heat/frontier.svg
 python examples/frontier_benchmark.py --repeat 3 --queries 1000
 ```
 
 | Operation | Median elapsed time |
 |---|---:|
-| Ordinary pointwise scan, including fingerprints | 1.038 s |
-| Same scan with frontier construction | 1.939 s |
-| 1,000 in-memory `recheck` calls with the stored evidence | 0.099 s total |
+| Ordinary pointwise scan, including fingerprints | 0.975 s |
+| Same scan with frontier construction | 1.861 s |
+| 1,000 in-memory `recheck` calls with the stored evidence | 0.100 s total |
+| 1,000 in-memory `diff` calls on the two recorded frontiers | 0.634 s total |
 
 The two scans use 262,144-element buffers. The query loop fixes `atol=1.5e-7`
 and varies `rtol` from 0 to just below `1e-6`. It includes receipt checksum
 validation but excludes JSON parsing, process startup and plotting. Each
 query recovers the global verdict and thresholds. Only a scan produces new
 failure counts. The script also compares two query results with new scans.
+
+The `diff` batch compares the same two 15-cell frontiers repeatedly, including
+checksum validation, the two exact sweeps and the search for a binary64
+replay. It excludes generating [the single-cell edit](dominance.md#one-cell-in-a-heat-field),
+recording the two frontiers, reading JSON and drawing the report. The batch
+tests the cost of the Python API on this pair. Larger hulls cost more.
 
 Measurements used Linux on a virtualized AMD EPYC 9V74, Python 3.12.16 and
 NumPy 2.3.5. The fixture was generated locally before timing. The OS page
@@ -40,7 +46,7 @@ nor the timings are universal. See [frontier assumptions and worst case](frontie
 ```bash
 OPENBLAS_NUM_THREADS=1 python examples/weighted_benchmark.py --steps 8
 OPENBLAS_NUM_THREADS=1 python examples/weighted_benchmark.py --steps 64
-python examples/plot_mass_demo.py
+array-audit demo
 ```
 
 The HDF5 benchmark uses two binary64 fields, 131,072 cells per step, static
@@ -48,8 +54,7 @@ nonuniform weights and 65,536-element HDF5 chunks. Two steps have opposing
 coherent density errors. At the third step only one product carries a residual
 of $-2^{-104}$. Computing the weights times the field in binary64 loses it.
 This last case intentionally probes the rounding boundary with zero tolerance.
-The separate 128-cell illustration in the README uses the smaller `demo`
-fixture, which has two injected errors.
+The separate `demo` fixture has 128 cells per step and two injected errors.
 
 | Method | Peak RSS, 8 steps | Peak RSS, 64 steps | Time, 64 steps | Defects found |
 |---|---:|---:|---:|---:|
@@ -123,6 +128,8 @@ python examples/storage_benchmark.py --shape 128 512 512
 
 ## Public scientific data: storage round-trip
 
+![A temperature field and the location of a synthetic 0.1 K perturbation.](pointwise-field.png)
+
 The [xarray tutorial NCEP reanalysis air-temperature subset](https://github.com/pydata/xarray-data/blob/a35297e9da2cc99c811014f0c8a4297345a5c28d/air_temperature.nc)
 contains 3,869,000 packed values. An actual run of
 [examples/reanalysis_roundtrip.py](../examples/reanalysis_roundtrip.py) checks
@@ -156,31 +163,32 @@ The original file is not bundled or redistributed here. No affiliation or
 endorsement is implied.
 
 
-## Figures in the README and methods pages
+## Rebuild the figures
 
-The temperature image depicts the public NCEP reanalysis data described
-above after explicitly applying its 0.01 K packing scale. In the displayed
-time slice, an artificial 0.1 K error is inserted in a 3 × 5 rectangle.
-The subspace and balance figures use the outputs from the independent
-finite-difference and periodic cell-mass experiment.
+The two README plates use experiment outputs, including the binding
+coordinate, actual binary32 error bands and independently computed
+eigenvectors. The [drawing code](figures/draw.py) emits TikZ paths, then
+compiles the [workflow](figures/workflow.tex) and [eigenspaces](figures/modes.tex)
+in light and dark palettes. It outlines the glyphs in the resulting SVGs.
+
+Use XeLaTeX with `standalone`, TikZ, `fontspec` and `unicode-math`, the Lora,
+IBM Plex Sans and Latin Modern Math fonts, and Poppler's `pdftocairo`.
+The Python extra installs the contour and SVG tools. Run from a checkout.
 
 ```bash
-pip install '.[all,figures]'
-python examples/eigenmode_contract.py --out /tmp/array-audit-example
-python examples/plot_scientific_figures.py --experiment /tmp/array-audit-example --netcdf /path/to/air_temperature.nc --out docs
+python -m pip install '.[figures]'
+array-audit demo --frontier --out heat
+OPENBLAS_NUM_THREADS=1 python examples/eigenmode_contract.py --out modes
+python docs/figures/draw.py --heat heat --modes modes
 ```
 
-The largest principal sine and eigensolver basis can vary across BLAS
-and SciPy versions.
+The heat plate uses the recorded grid size and the binding cell at
+`rtol=3e-7`. Check the scales and labels if you change the experiment.
+A different eigensolver can return different orthonormal basis vectors.
 
+The additional storage and balance plots use the temperature dataset
+described above and the `modes` directory from the same experiment.
 
-## Workflow diagrams
-
-![Block extraction for two aligned arrays and a recorded comparison.](workflow.svg)
-
-The two vector schematics are authored in TikZ:
-[`workflow.tex`](workflow.tex) and [`subspace-angle.tex`](subspace-angle.tex). The former shows illustrative three-dimensional block extraction; the latter depicts two planes sharing a line and their nonzero principal angle.
-Build with a TeX distribution containing TikZ and AMS math, then use
-`pdftocairo -svg` to convert the resulting PDFs. The repository SVGs
-retain the original view boxes and a 1600 px intrinsic width for
-full-width rendering in the README.
+```bash
+python examples/plot_scientific_figures.py --experiment modes --netcdf air_temperature.nc --out docs
+```

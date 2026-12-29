@@ -4,7 +4,7 @@ Array Audit is a research utility. Changes should preserve the stated
 comparison semantics and the reproducibility of its receipts.
 
 - Explain the scientific or numerical use case, including expected behavior.
-- Add a small regression reproducer; prefer an independently calculated
+- Add a small regression reproducer. Prefer an independently calculated
   reference over an expected value taken from the implementation.
 - Exercise the affected formats if the change touches storage.
 - Preserve pointwise receipts and exact balance results across buffer sizes.
@@ -46,12 +46,17 @@ commands. The heat fixture is a recorded run. A new platform may choose
 different boundary cells. Regenerate its JSON, HTML and figure together
 when updating the example.
 
-Build both distributions, then refresh the tracked checksum manifest
-from the repository root with the intended changes staged.
+For a release, build the source distribution and wheel and record the
+digests of those exact artifacts with the release.
 
 ```bash
 python -m pip install build
 python -m build
-git ls-files -z -- ':!SHA256SUMS' | xargs -0 sha256sum > SHA256SUMS
-sha256sum --check SHA256SUMS
+python -m pip hash dist/*
 ```
+
+The public Python API is exported by [array_audit](src/array_audit/__init__.py).
+The numerical kernels are independent of the command-line parser.
+Changes to the receipt format should include a check against previously
+saved receipts. The heat example tests both the recorded verdicts and the
+standalone HTML generated from the two receipts.

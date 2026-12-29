@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.0
+
+- Add `record` and `diff` to check whether a release preserves all previously
+  passing tolerance pairs against a fixed reference. Return exact gaps, the
+  responsible cells and verified binary64 examples when available.
+- Accept plain NumPy arrays, strided views and memmaps in the pointwise,
+  balance and subspace APIs, including weights.
+- Compare two runs in one offline HTML file. Reproduce the controlled
+  three-step change in the heat experiment and inspect the resulting loss.
+- Move the implementation into the `array_audit` package. Keep the public
+  function imports, command and version 1 frontier receipts compatible.
+  Code that imported implementation modules directly must use package paths
+  such as `array_audit.storage` in place of `array_audit_storage`.
+- Replace the manual repository checksum list with release artifact hashing
+  instructions. The numerical source and frontier hashes are unchanged.
+
 ## 0.5.0
 
 - Store the exact pointwise tolerance frontier and recheck new policies

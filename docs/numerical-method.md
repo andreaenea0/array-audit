@@ -72,8 +72,11 @@ Chunk size, physical storage order and compression do not enter the logical
 hash. Signed zeros and NaN payloads are preserved in the decoded bits: they
 may produce different hashes even when the comparison policy treats the
 values as equal. Storage codecs that alter a payload may change the logical
-hash. The default comparison requires matching input dtype including endian. With mixed floating types enabled, each input retains its own width in the hash. No hash of values is
-provided for shape/dtype mismatch, because those arrays are not compared.
+hash. The default comparison requires matching input dtype including endian. With mixed floating types enabled, each input retains its own width in the hash. There is no comparison-level logical hash on shape or dtype mismatch.
+
+For a NumPy input the source hash covers the full logical array, with the
+same canonical framing. A memmap passed as an array follows this rule. Pass
+a path instead when the container bytes and snapshot stamps matter.
 
 With a region selected, the logical fingerprint binds the compared subarray,
 while the receipt separately binds its full-container fingerprint and region

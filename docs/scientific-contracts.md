@@ -12,7 +12,15 @@ Use the inner product $u^*Dv$. The map $u\mapsto D^{1/2}u$ is an isometry to
 Euclidean space. We compute ordinary principal angles between the columns of
 $D^{1/2}A$ and $D^{1/2}B$. A mass-lumped finite-element basis is one application.
 
-![Two planes meeting along a line and the nonzero principal angle.](subspace-angle.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/modes-dark.svg">
+  <img src="figures/modes.svg" alt="The analytic and computed basis functions differ while their projector diagonals agree.">
+</picture>
+
+In the [Dirichlet experiment](../examples/eigenmode_contract.py), the sum of
+squared amplitudes is the diagonal of the projector. A change of orthonormal
+basis preserves it. Equal diagonals alone cannot establish equal spans.
+The test uses the full column spaces.
 
 For the Euclidean projectors onto the transformed spans, the spectral norm of
 their difference is the largest principal sine. The Frobenius norm is the
@@ -98,7 +106,7 @@ a separate physical model.
 
 Exact accumulators have a long history. See Neal,
 [Fast exact summation using small and large superaccumulators](https://arxiv.org/abs/1505.05571).
-The [implementation](../src/array_audit_balance.py) combines vectorized limb
+The [implementation](../src/array_audit/balance.py) combines vectorized limb
 products and exponent bins with bounded source reads and compact per-slice
 evidence. The [independent tests](../tests/test_weighted_balance.py) use
 rational products on original values, including binary64 extrema, subnormals,

@@ -24,9 +24,7 @@ array-audit recheck docs/heat.json --atol 1.5e-7 --rtol 2e-7 --format text
 array-audit recheck docs/heat.json --atol 1.5e-7 --rtol 1e-6 --format text
 ```
 
-The first command intentionally exits 1. The second exits 0.
-
-![Two policies on the upper envelope of a measured 3D heat field.](frontier.svg)
+The first command intentionally exits 1. The second exits 0. Both use the same reference and candidate.
 
 | Query | Relative tolerance | Smallest passing binary64 absolute tolerance | Limiting coordinate |
 |---|---:|---:|---|
@@ -36,6 +34,10 @@ The first command intentionally exits 1. The second exits 0.
 The binding cell sets the absolute tolerance floor. It can differ from both
 the first failure and the largest absolute error. It may also be reported for a
 passing policy.
+
+To compare **two** candidate runs across all policies in one test,
+use [frontier dominance](dominance.md). The same exact vertices drive both
+operations.
 
 ## Why discarding a cell is safe
 
@@ -104,5 +106,5 @@ smaller $x$ wins. If the floor is zero, `binding_witness` is null.
 - Choose acceptance criteria independently of the observed errors. The boundary
   tells you what the output satisfies, not what your application can tolerate.
 
-See the [streaming reducer](../src/array_audit_frontier.py), [browser arithmetic](../src/array_audit_view/frontier.js),
+See the [streaming reducer](../src/array_audit/frontier.py), [browser arithmetic](../src/array_audit/view/frontier.js),
 [brute-force rational tests](../tests/test_frontier.py) and [benchmark](benchmarks.md#tolerance-frontier).

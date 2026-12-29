@@ -1,0 +1,19 @@
+\documentclass[border=0pt]{standalone}
+\input{type.tex}
+\begin{document}
+\begin{tikzpicture}
+  \fill[paper] (0,0) rectangle (932,344);
+  \node[head] at (145,315) {Analytic basis};
+  \node[head] at (432,315) {Computed basis};
+  \node[head] at (747,315) {Projector diagonal};
+
+  \input{surfaces.tex}
+  \node[text=blue] at (25,240) {\scaleat{18}$u_1$};
+  \node[text=blue] at (25,107) {\scaleat{18}$u_2$};
+  \node[text=signal] at (312,240) {\scaleat{18}$v_1$};
+  \node[text=signal] at (312,107) {\scaleat{18}$v_2$};
+  \node at (145,21) {$U=[u_1\;\;u_2]$};
+  \node at (432,21) {$V=[v_1\;\;v_2]$};
+  \node at (747,21) {$u_1^2+u_2^2 \simeq v_1^2+v_2^2$};
+\end{tikzpicture}
+\end{document}

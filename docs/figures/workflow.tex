@@ -1,0 +1,65 @@
+\documentclass[border=0pt]{standalone}
+\input{type.tex}
+
+\newcommand{\fields}{%
+  % A coordinate, its residual and the corresponding supporting line.
+  \input{layers.tex}
+  \node at (26,220) {\scaleat{20}$A$};
+  \node at (26,104) {\scaleat{20}$B$};
+  \node[anchor=center] at (148,19) {$128\times256\times256$};
+}
+\newcommand{\errors}{%
+    \input{cloud.tex}
+    \draw[axis] (0,182) -- (0,0) -- (244,0);
+    \foreach \x/\v in {0/0,80/0.25,160/0.50,240/0.75} {
+      \draw[axis] (\x,0) -- ++(0,-4);
+      \node[small,anchor=north] at (\x,-9) {\v};
+    }
+    \foreach \y/\v in {70/1,140/2} {
+      \draw[axis] (0,\y) -- ++(-4,0);
+      \node[small,anchor=east] at (-9,\y) {\v};
+    }
+    \node[anchor=south west] at (-4,190) {$d_i=|b_i-a_i|$};
+    \node[small,anchor=south east] at (240,190) {$\times\,10^{-7}$};
+    \node at (122,-47) {Reference magnitude $\;x_i=|a_i|$};
+}
+\newcommand{\boundaryplot}{%
+    \input{dual.tex}
+    \draw[axis] (0,182) -- (0,0) -- (244,0);
+    \foreach \x/\v in {0/0,60/2,120/4,180/6,240/8} {
+      \draw[axis] (\x,0) -- ++(0,-4);
+      \node[small,anchor=north] at (\x,-9) {\v};
+    }
+    \foreach \y/\v in {0/1.2,52/1.6,104/2.0,156/2.4} {
+      \draw[axis] (0,\y) -- ++(-4,0);
+      \node[small,anchor=east] at (-9,\y) {\v};
+    }
+    \node[anchor=south west] at (-4,190) {$t_{\min}(r)$};
+    \node[small,anchor=south east] at (240,190) {$\times\,10^{-7}$};
+    \node at (122,-47) {Relative tolerance $r\;\;(\times\,10^{-7})$};
+}
+
+\begin{document}
+\begin{tikzpicture}
+  \ifdefined\compactplate
+    \fill[paper] (0,0) rectangle (590,761);
+    \node[head] at (143,729) {Paired fields};
+    \node[head] at (448,729) {Error per cell};
+    \draw[flow] (241,728) -- (348,728);
+    \begin{scope}[shift={(-5,443)}] \fields \end{scope}
+    \begin{scope}[shift={(326,508)}] \errors \end{scope}
+    \node[font=\rmfamily\scaleat{26}] at (295,412) {Tolerance frontiers};
+    \begin{scope}[shift={(112,84)},scale=1.5,transform shape] \boundaryplot \end{scope}
+  \else
+    \fill[paper] (0,0) rectangle (932,315);
+    \node[head] at (148,286) {Paired fields};
+    \node[head] at (456,286) {Error per cell};
+    \node[head] at (774,286) {Tolerance frontiers};
+    \draw[flow] (250,285) -- (334,285);
+    \draw[flow] (562,285) -- (648,285);
+    \fields
+    \begin{scope}[shift={(336,65)}] \errors \end{scope}
+    \begin{scope}[shift={(655,65)}] \boundaryplot \end{scope}
+  \fi
+\end{tikzpicture}
+\end{document}

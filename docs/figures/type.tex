@@ -1,0 +1,34 @@
+% Shared typography and inks for the scientific figures. Use XeLaTeX.
+\usepackage{amsmath,fontspec,unicode-math,tikz}
+\usetikzlibrary{arrows.meta,calc}
+\setmainfont{Lora}
+\setsansfont{IBM Plex Sans}
+\setmathfont{Latin Modern Math}
+\definecolor{ink}{HTML}{191F2E}
+\definecolor{mid}{HTML}{556175}
+\definecolor{rule}{HTML}{B9C1CB}
+\definecolor{blue}{HTML}{214983}
+\definecolor{deep}{HTML}{102854}
+\definecolor{signal}{HTML}{C44320}
+\definecolor{paper}{HTML}{FFFFFF}
+\ifdefined\darkpaper
+  \definecolor{ink}{HTML}{E7ECF2}
+  \definecolor{mid}{HTML}{B7C3D4}
+  \definecolor{blue}{HTML}{84B4FA}
+  \definecolor{deep}{HTML}{B5CFFE}
+  \definecolor{signal}{HTML}{FF9366}
+  \definecolor{paper}{HTML}{0D1117}
+  \colorlet{white}{paper}
+\fi
+\newcommand{\scaleat}[1]{\fontsize{#1}{#1}\selectfont}
+\tikzset{
+  every picture/.style={x=1bp,y=1bp,text=ink,font=\sffamily\scaleat{15}},
+  every node/.style={inner sep=0bp},
+  head/.style={font=\rmfamily\scaleat{20}},
+  small/.style={font=\sffamily\scaleat{13.5},text=mid},
+  axis/.style={draw=mid,line width=.7bp},
+  guide/.style={draw=rule,line width=.5bp},
+  flow/.style={draw=ink,-{Stealth[length=7bp,width=5bp]},line width=.85bp},
+  target/.style={circle,fill=signal,draw=white,line width=1.6bp,minimum size=10bp},
+  link/.style={draw=signal,line width=1bp,dash pattern=on 3bp off 2.5bp},
+}
