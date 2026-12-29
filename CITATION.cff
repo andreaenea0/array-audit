@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use Array Audit in your research, please cite the software version and repository commit."
+type: software
+title: "Array Audit"
+authors:
+  - family-names: Galesso
+    given-names: Andrea
+version: 0.3.0
+date-released: 2026-12-29
+url: "https://github.com/andreaenea0/array-audit"
+repository-code: "https://github.com/andreaenea0/array-audit"
+license: MIT
+keywords:
+  - numerical regression
+  - scientific computing
+  - reproducibility
+  - floating-point arithmetic
+  - data integrity
