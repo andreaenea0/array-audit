@@ -48,6 +48,8 @@ The tests use an independent Python Fraction oracle on random finite IEEE
 bit patterns and deliberately adjacent values around rounded tolerances,
 including subnormal values and overflow boundaries.
 
+For offline queries at new tolerances, see the [exact upper-envelope reduction](frontier.md).
+
 ## Two different fingerprints
 
 The container fingerprints bind the original bytes of the input files.
@@ -70,8 +72,7 @@ Chunk size, physical storage order and compression do not enter the logical
 hash. Signed zeros and NaN payloads are preserved in the decoded bits: they
 may produce different hashes even when the comparison policy treats the
 values as equal. Storage codecs that alter a payload may change the logical
-hash. The comparison still requires matching input dtype including endian;
-the hash definition itself uses canonical endian. No hash of values is
+hash. The default comparison requires matching input dtype including endian. With mixed floating types enabled, each input retains its own width in the hash. No hash of values is
 provided for shape/dtype mismatch, because those arrays are not compared.
 
 With a region selected, the logical fingerprint binds the compared subarray,
@@ -93,7 +94,7 @@ pattern to an ordered unsigned integer, merging the two signed zeros. Its
 distance is the absolute integer difference. This preserves order across
 signs and avoids overflow in the subtraction. The reported maximum and its
 first coordinate are diagnostics only; ULP distance is not used as a tolerance
-in this release. Nonfinite values are excluded from ULP statistics.
+in this release. Nonfinite values are excluded from ULP statistics. Mixed floating dtypes have no common ULP diagnostic.
 
 ## Scope of reproducibility
 
@@ -106,7 +107,7 @@ fingerprints and case results make the intended policy inspectable.
 Working buffers scale with the element limit and number of dimensions, not
 the total array size. A local storage backend may still cache/decompress
 whole native chunks; filesystem pages and Zarr file inventories also require
-memory. The suite currently fingerprints containers separately for each case.
+memory. A suite caches the fingerprint per absolute container path and checks the corresponding file stamps on each use.
 Inputs must remain immutable during the run, and the stamp checks are not a
 transactional snapshot.
 

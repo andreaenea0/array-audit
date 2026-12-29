@@ -3,11 +3,7 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
-import json
 import math
-import os
-import stat
 import sys
 from contextlib import ExitStack
 from fractions import Fraction
@@ -15,275 +11,24 @@ from pathlib import Path
 
 import numpy as np
 
+from array_audit_contracts import compare_balance as compare_balance
+from array_audit_contracts import compare_subspace as compare_subspace
 from array_audit_diagnostics import Diagnostics
+from array_audit_frontier import Frontier
+from array_audit_frontier import recheck as recheck
+from array_audit_report import emit, report_options
+from array_audit_storage import (
+    Fingerprints,
+    _c_order_slices,
+    _open_source,
+)
+from array_audit_storage import fingerprint as fingerprint
+from array_audit_storage import open_array as open_array
+from array_audit_storage import snapshot_stamp as snapshot_stamp
+from array_audit_suite import audit_suite as audit_suite
 from array_audit_tolerance import certified_float_close
 
-VERSION = "0.4.1"
-
-
-def fingerprint(path: Path) -> tuple[str, tuple[int, ...]]:
-    """Digest file content once and detect obvious concurrent modifications."""
-
-    def stamp(s):
-        return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
-
-    with path.open("rb") as f:
-        opened = os.fstat(f.fileno())
-        before = stamp(opened)
-        if not stat.S_ISREG(opened.st_mode):
-            raise ValueError("input must be a regular file")
-        h = hashlib.sha256()
-        while block := f.read(1024 * 1024):
-            h.update(block)
-        after = stamp(os.fstat(f.fileno()))
-        if before != after or before != snapshot_stamp(path):
-            raise ValueError("input changed while hashing")
-    return h.hexdigest(), before
-
-
-def snapshot_stamp(path: Path) -> tuple[int, ...]:
-    s = path.stat()
-    return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
-
-
-def _supported_dtype(dtype, allow_complex):
-    if allow_complex and dtype.kind == "c":
-        return dtype.itemsize in (8, 16)
-    return dtype.kind in "biuf" and dtype.itemsize <= 8
-
-
-def open_array(path: Path, *, allow_complex=False) -> np.ndarray:
-    if path.suffix.lower() != ".npy" or not path.is_file():
-        raise ValueError("expected an existing local .npy file")
-    array = np.load(path, mmap_mode="r", allow_pickle=False)
-    if not isinstance(array, np.ndarray):
-        if hasattr(array, "close"):
-            array.close()
-        raise ValueError("expected a single NPY array, not an archive")
-    if not _supported_dtype(array.dtype, allow_complex):
-        raise ValueError(
-            "only bool, <=64-bit integer and <=64-bit real floating arrays are supported"
-        )
-    return array
-
-
-def _store_paths(root: Path):
-    """Enumerate a local Zarr store without following symlinks."""
-    if root.is_symlink() or not root.is_dir():
-        raise ValueError("expected a local Zarr directory, not a symlink")
-    entries = []
-
-    def raise_walk_error(error):
-        raise error
-
-    for directory, dirs, files in os.walk(
-        root, followlinks=False, onerror=raise_walk_error
-    ):
-        for name in sorted(dirs + files):
-            path = Path(directory) / name
-            mode = path.lstat().st_mode
-            if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
-                raise ValueError(
-                    "Zarr stores must contain only regular files/directories"
-                )
-            if stat.S_ISREG(mode):
-                entries.append(path)
-    return sorted(entries, key=lambda p: p.relative_to(root).as_posix())
-
-
-def _store_stamp(root: Path):
-    return snapshot_stamp(root), tuple(
-        (p.relative_to(root).as_posix(), snapshot_stamp(p)) for p in _store_paths(root)
-    )
-
-
-def _store_fingerprint(root: Path):
-    """Digest every regular file with unambiguous relative-name framing."""
-    before = _store_stamp(root)
-    h = hashlib.sha256(b"array-audit:zarr-store:v1\0")
-    for name, old_stamp in before[1]:
-        encoded = name.encode("utf-8")
-        digest, stamp = fingerprint(root / name)
-        if stamp != old_stamp:
-            raise ValueError("Zarr store changed while hashing")
-        h.update(len(encoded).to_bytes(8, "big"))
-        h.update(encoded)
-        h.update(bytes.fromhex(digest))
-    if _store_stamp(root) != before:
-        raise ValueError("Zarr store changed while hashing")
-    return h.hexdigest(), before
-
-
-def _dataset_parts(name):
-    if name is None:
-        return []
-    parts = name.strip("/").split("/")
-    if not parts or any(part in ("", ".", "..") for part in parts):
-        raise ValueError("dataset must be a nonempty internal path")
-    return parts
-
-
-def _netcdf_classic(path):
-    if path.suffix.lower() != ".nc":
-        return False
-    if not path.is_file():
-        raise ValueError("expected an existing local NetCDF file")
-    with path.open("rb") as f:
-        return f.read(4) in (b"CDF\x01", b"CDF\x02")
-
-
-class _NetCDFClassicView:
-    """Lazy raw variable access; do not retain a view of the scipy mmap."""
-
-    def __init__(self, file, name):
-        self.file, self.name = file, name
-        self.shape = tuple(file.variables[name].shape)
-        self.dtype = file.variables[name].data.dtype
-
-    def __getitem__(self, index):
-        # Copy only the requested block. The mmap may be closed at the end of
-        # comparison without leaving references to its backing buffer.
-        return np.array(self.file.variables[self.name].data[index], copy=True)
-
-
-def _open_source(stack, path, dataset, *, allow_complex=False):
-    path = Path(path)
-    if path.suffix.lower() == ".npy":
-        if dataset is not None:
-            raise ValueError("NPY inputs do not take a dataset selector")
-        before = snapshot_stamp(path)
-        array = open_array(path, allow_complex=allow_complex)
-        digest, stamp = fingerprint(path)
-
-        def restamp():
-            return snapshot_stamp(path)
-
-        metadata = {}
-    elif _netcdf_classic(path):
-        if dataset is None:
-            raise ValueError("classic NetCDF inputs require a variable selector")
-        try:
-            from scipy.io import netcdf_file
-        except ImportError as exc:
-            raise ValueError(
-                "classic NetCDF support requires pip install 'array-audit[netcdf]'"
-            ) from exc
-        parts = _dataset_parts(dataset)
-        if len(parts) != 1:
-            raise ValueError("classic NetCDF variable selector must be a root variable")
-        before = snapshot_stamp(path)
-        file = stack.enter_context(
-            netcdf_file(path, "r", mmap=True, maskandscale=False)
-        )
-        if parts[0] not in file.variables:
-            raise ValueError("NetCDF variable not found")
-        array = _NetCDFClassicView(file, parts[0])
-        digest, stamp = fingerprint(path)
-
-        def restamp():
-            return snapshot_stamp(path)
-
-        metadata = {
-            "format": "netcdf_classic_raw",
-            "dataset": "/" + parts[0],
-            "sha256_scope": "entire_container",
-        }
-    elif path.suffix.lower() in (".h5", ".hdf5", ".hdf", ".nc"):
-        if not path.is_file():
-            raise ValueError("expected an existing local HDF5 file")
-        if dataset is None:
-            raise ValueError("HDF5 inputs require a dataset selector")
-        try:
-            import h5py
-        except ImportError as exc:
-            raise ValueError(
-                "HDF5 support requires pip install 'array-audit[hdf5]'"
-            ) from exc
-        before = snapshot_stamp(path)
-        node = stack.enter_context(h5py.File(path, "r"))
-        parts = _dataset_parts(dataset)
-        for part in parts:
-            if not isinstance(node, h5py.Group) or not isinstance(
-                node.get(part, getlink=True), h5py.HardLink
-            ):
-                raise ValueError("HDF5 dataset must use internal hard links only")
-            node = node[part]
-        if not isinstance(node, h5py.Dataset) or node.shape is None:
-            raise ValueError("HDF5 selector must identify a non-null dataset")
-        if node.is_virtual or node.external:
-            raise ValueError(
-                "virtual and externally stored HDF5 datasets are unsupported"
-            )
-        array = node
-        digest, stamp = fingerprint(path)
-
-        def restamp():
-            return snapshot_stamp(path)
-
-        metadata = {
-            "format": "netcdf4_hdf5_raw" if path.suffix.lower() == ".nc" else "hdf5",
-            "dataset": "/" + "/".join(parts),
-            "sha256_scope": "entire_container",
-        }
-    elif path.suffix.lower() == ".zarr":
-        try:
-            import zarr
-        except ImportError as exc:
-            raise ValueError(
-                "Zarr support requires pip install 'array-audit[zarr]'"
-            ) from exc
-        before = _store_stamp(path)
-        try:
-            node = zarr.open(str(path), mode="r")
-            parts = _dataset_parts(dataset)
-            for part in parts:
-                node = node[part]
-        except (KeyError, ValueError, TypeError, OSError) as exc:
-            raise ValueError(f"cannot open Zarr array: {exc}") from exc
-        if not isinstance(node, zarr.Array):
-            raise ValueError("Zarr selector must identify an array")
-        array = node
-        digest, stamp = _store_fingerprint(path)
-
-        def restamp():
-            return _store_stamp(path)
-
-        metadata = {
-            "format": "zarr",
-            "dataset": "/" + "/".join(parts),
-            "sha256_scope": "relative_names_and_file_sha256",
-        }
-    else:
-        raise ValueError("expected a local .npy, .h5, .hdf5, .hdf, .nc or .zarr input")
-    if not _supported_dtype(array.dtype, allow_complex):
-        raise ValueError(
-            "only bool, <=64-bit integer and <=64-bit real floating arrays are supported"
-        )
-    if before != stamp:
-        raise ValueError("input changed while opening")
-    return array, digest, stamp, restamp, metadata
-
-
-def _c_order_slices(shape, limit):
-    """Yield C-order rectangular blocks of <= limit elements, even for wide rows."""
-    if not shape:
-        yield ()
-        return
-    if 0 in shape:
-        return
-    tail = 1
-    axis = len(shape) - 1
-    while axis > 0 and tail * shape[axis] <= limit:
-        tail *= shape[axis]
-        axis -= 1
-    width = max(1, limit // tail)
-    for prefix in np.ndindex(shape[:axis]):
-        for start in range(0, shape[axis], width):
-            yield (
-                prefix
-                + (slice(start, min(start + width, shape[axis])),)
-                + (slice(None),) * (len(shape) - axis - 1)
-            )
+VERSION = "0.5.0"
 
 
 def _paired_chunks(a, b, limit):
@@ -367,31 +112,34 @@ def compare(
     candidate_dataset=None,
     failure_samples: int = 8,
     region=None,
+    allow_mixed_float: bool = False,
+    frontier: bool = False,
+    _fingerprints=None,
 ) -> dict:
-    """Compare equal-shape, equal-dtype local arrays with reference-based tolerance."""
+    """Compare aligned arrays. Mixed real floating dtypes require explicit opt-in."""
+    if type(frontier) is not bool:
+        raise ValueError("frontier must be a boolean")
+    if type(allow_mixed_float) is not bool or type(equal_nan) is not bool:
+        raise ValueError("allow_mixed_float and equal_nan must be booleans")
+    if _fingerprints is None:
+        _fingerprints = Fingerprints()
     atol, rtol = float(atol), float(rtol)
     if not all(math.isfinite(x) and x >= 0 for x in (atol, rtol)):
         raise ValueError("tolerances must be finite and nonnegative")
-    if not isinstance(chunk_elements, int) or chunk_elements <= 0:
+    if type(chunk_elements) is not int or chunk_elements <= 0:
         raise ValueError("chunk_elements must be a positive integer")
-    if not isinstance(failure_samples, int) or not 0 <= failure_samples <= 1000:
+    if type(failure_samples) is not int or not 0 <= failure_samples <= 1000:
         raise ValueError("failure_samples must be an integer from 0 to 1000")
     with ExitStack() as stack:
-        a, ad, a_stamp, a_restamp, a_meta = _open_source(
-            stack, reference, reference_dataset
+        a, a_meta = _open_source(
+            stack, reference, reference_dataset, fingerprints=_fingerprints
         )
-        b, bd, b_stamp, b_restamp, b_meta = _open_source(
-            stack, candidate, candidate_dataset
+        b, b_meta = _open_source(
+            stack, candidate, candidate_dataset, fingerprints=_fingerprints
         )
         return _compare_open(
             a,
             b,
-            ad,
-            bd,
-            a_stamp,
-            b_stamp,
-            a_restamp,
-            b_restamp,
             a_meta,
             b_meta,
             atol,
@@ -400,18 +148,14 @@ def compare(
             chunk_elements,
             failure_samples,
             region,
+            allow_mixed_float,
+            Frontier() if frontier else None,
         )
 
 
 def _compare_open(
     a,
     b,
-    ad,
-    bd,
-    a_stamp,
-    b_stamp,
-    a_restamp,
-    b_restamp,
     a_meta,
     b_meta,
     atol,
@@ -420,6 +164,8 @@ def _compare_open(
     chunk_elements,
     failure_samples,
     region,
+    allow_mixed_float,
+    frontier,
 ):
     receipt = {
         "schema_version": 2,
@@ -429,32 +175,23 @@ def _compare_open(
             "mantissa_bits_excluding_implicit_bit": int(np.finfo(np.longdouble).nmant),
             "max_binary_exponent": int(np.finfo(np.longdouble).maxexp),
         },
-        "reference": {
-            "sha256": ad,
-            "shape": list(a.shape),
-            "dtype": a.dtype.str,
-            **a_meta,
-        },
-        "candidate": {
-            "sha256": bd,
-            "shape": list(b.shape),
-            "dtype": b.dtype.str,
-            **b_meta,
-        },
+        "reference": a_meta,
+        "candidate": b_meta,
         "atol": atol,
         "rtol": rtol,
         "equal_nan": equal_nan,
         "failure_samples": failure_samples,
     }
-    if a.shape != b.shape or a.dtype.str != b.dtype.str:
+    if allow_mixed_float:
+        receipt["allow_mixed_float"] = True
+    mixed = allow_mixed_float and a.dtype.kind == b.dtype.kind == "f"
+    if a.shape != b.shape or (a.dtype.str != b.dtype.str and not mixed):
         receipt.update(
             passed=False,
             reason="shape_or_dtype_mismatch",
             statistics=None,
             diagnostics=None,
         )
-        if a_restamp() != a_stamp or b_restamp() != b_stamp:
-            raise ValueError("input changed during comparison")
         return receipt
 
     offsets = (0,) * len(a.shape)
@@ -464,7 +201,9 @@ def _compare_open(
         offsets = tuple(lo for lo, _ in bounds)
         receipt["region"] = [list(pair) for pair in bounds]
         receipt["compared_shape"] = list(a.shape)
-    diagnostics = Diagnostics(a.shape, a.dtype, failure_samples, offsets)
+    diagnostics = Diagnostics(
+        a.shape, a.dtype, failure_samples, offsets, candidate_dtype=b.dtype
+    )
     count = exact = tolerant = finite = nan_pairs = inf_pairs = 0
     nonfinite_mismatch = undefined_relative = 0
     max_abs = 0
@@ -521,7 +260,8 @@ def _compare_open(
             eq = x == y
             ok = eq.copy()
             finite += n
-            for j in np.flatnonzero(~eq):
+            indices = np.flatnonzero(~eq)
+            for j in indices:
                 ref, cand = int(x[j]), int(y[j])
                 d = abs(cand - ref)
                 max_abs = max(max_abs, d)
@@ -530,6 +270,8 @@ def _compare_open(
                 elif d:
                     undefined_relative += 1
                 ok[j] = d <= atol_fraction + rtol_fraction * abs(ref)
+        if frontier is not None:
+            frontier.update(x, y, indices, count)
         exact += int(eq.sum())
         tolerant += int(ok.sum())
         if first_exact is None and not eq.all():
@@ -538,8 +280,6 @@ def _compare_open(
             first_tolerant = count + int(np.flatnonzero(~ok)[0])
         diagnostics.update(x, y, ok, count, fin if floating else None, eq)
         count += n
-    if a_restamp() != a_stamp or b_restamp() != b_stamp:
-        raise ValueError("input changed during comparison")
 
     def unravel(index):
         return (
@@ -587,11 +327,21 @@ def _compare_open(
             "zero_reference_nonzero_candidate": undefined_relative,
         },
     )
+    if frontier is not None:
+        receipt["frontier"] = frontier.result(receipt, unravel)
     return receipt
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    if argv and argv[0] == "recheck":
+        from array_audit_frontier import recheck_main
+
+        return recheck_main(argv[1:])
+    if argv and argv[0] == "demo":
+        from array_audit_demo import demo_main
+
+        return demo_main(argv[1:])
     if argv and argv[0] in ("subspace", "balance"):
         from array_audit_contracts import contract_main
 
@@ -602,7 +352,15 @@ def main(argv=None):
         return suite_main(argv[1:])
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog="Modes: suite (named fields), subspace (principal angles), balance (exact global sum).",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""Other commands (use --help after the command)
+  demo       Reproduce hidden regressions on synthetic data
+  recheck    Query new tolerances using a saved frontier, without the arrays
+  balance    Compare exact sums or weighted integrals, optionally per slice
+  subspace   Measure principal angles between invariant spaces
+  suite      Run a JSON policy with any combination of checks
+
+Exit codes    0 pass    1 regression    2 invalid input or execution error""",
     )
     parser.add_argument("reference", type=Path)
     parser.add_argument("candidate", type=Path)
@@ -615,9 +373,18 @@ def main(argv=None):
         help="internal HDF5/Zarr dataset or NetCDF raw variable path",
     )
     parser.add_argument("--version", action="version", version=VERSION)
-    parser.add_argument("--atol", type=float, default=0.0)
-    parser.add_argument("--rtol", type=float, default=0.0)
+    parser.add_argument(
+        "--atol", type=float, default=0.0, help="absolute tolerance (default 0)"
+    )
+    parser.add_argument(
+        "--rtol", type=float, default=0.0, help="relative to the reference (default 0)"
+    )
     parser.add_argument("--equal-nan", action="store_true")
+    parser.add_argument(
+        "--allow-mixed-float",
+        action="store_true",
+        help="allow different real floating dtypes, preserving stored values",
+    )
     parser.add_argument(
         "--region",
         type=_parse_region,
@@ -630,6 +397,12 @@ def main(argv=None):
         help="include at most 0–1000 failing coordinates and values",
     )
     parser.add_argument("--chunk-elements", type=int, default=262144)
+    parser.add_argument(
+        "--frontier",
+        action="store_true",
+        help="retain the exact tolerance frontier for offline rechecks",
+    )
+    report_options(parser, html=True)
     args = parser.parse_args(argv)
     try:
         result = compare(
@@ -638,14 +411,15 @@ def main(argv=None):
             atol=args.atol,
             rtol=args.rtol,
             equal_nan=args.equal_nan,
+            allow_mixed_float=args.allow_mixed_float,
+            frontier=args.frontier or args.format == "html",
             chunk_elements=args.chunk_elements,
             reference_dataset=args.reference_dataset,
             candidate_dataset=args.candidate_dataset,
             failure_samples=args.failure_samples,
             region=args.region,
         )
-        print(json.dumps(result, sort_keys=True, indent=2, allow_nan=False))
-        return 0 if result["passed"] else 1
+        return emit(result, args)
     except (ValueError, OSError, TypeError, OverflowError) as exc:
         print(f"array-audit: {exc}", file=sys.stderr)
         return 2

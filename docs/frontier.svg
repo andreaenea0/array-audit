@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="408" viewBox="0 0 1160 408">
+<title>Two policies evaluated on one tolerance frontier</title>
+<rect width="1160" height="408" rx="14" fill="#f3f7fa"/>
+<path d="M715 0H1146Q1160 0 1160 14V394Q1160 408 1146 408H715Z" fill="#102c42"/>
+<g font-family="DejaVu Sans, Arial, sans-serif">
+<g transform="translate(12 30)">
+<g font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#41566a">
+<rect x="96" y="42" width="560" height="240" fill="#fff5ec"/>
+<polygon points="96,42 96.000,91.265 148.578,137.046 215.231,157.302 611.065,198.444 656.000,200.774 656,42" fill="#dbf2ed"/>
+<text x="96" y="25" font-weight="bold">Absolute tolerance</text>
+<text x="656" y="340" text-anchor="end" font-weight="bold">Relative tolerance</text>
+<path d="M96 42V282 M96 282H656" stroke="#163b52" stroke-opacity="0.13"/>
+<text x="96" y="307" text-anchor="middle">0</text>
+<text x="84" y="287" text-anchor="end">0</text>
+<path d="M236 42V282 M96 222H656" stroke="#163b52" stroke-opacity="0.13"/>
+<text x="236" y="307" text-anchor="middle">5e-7</text>
+<text x="84" y="227" text-anchor="end">7.5e-8</text>
+<path d="M376 42V282 M96 162H656" stroke="#163b52" stroke-opacity="0.13"/>
+<text x="376" y="307" text-anchor="middle">1e-6</text>
+<text x="84" y="167" text-anchor="end">1.5e-7</text>
+<path d="M516 42V282 M96 102H656" stroke="#163b52" stroke-opacity="0.13"/>
+<text x="516" y="307" text-anchor="middle">1.5e-6</text>
+<text x="84" y="107" text-anchor="end">2.25e-7</text>
+<path d="M656 42V282 M96 42H656" stroke="#163b52" stroke-opacity="0.13"/>
+<text x="656" y="307" text-anchor="middle">2e-6</text>
+<text x="84" y="47" text-anchor="end">3e-7</text>
+<polyline points="96.000,91.265 148.578,137.046 215.231,157.302 611.065,198.444 656.000,200.774" stroke="#086b62" stroke-width="3.5" stroke-linejoin="round" fill="none"/>
+<circle cx="148.578" cy="137.046" r="4" fill="white" stroke="#086b62" stroke-width="2.5"/>
+<circle cx="215.231" cy="157.302" r="4" fill="white" stroke="#086b62" stroke-width="2.5"/>
+<circle cx="611.065" cy="198.444" r="4" fill="white" stroke="#086b62" stroke-width="2.5"/>
+
+<path d="M96 162 H656" stroke="#264257" stroke-width="1.7" stroke-dasharray="5 6"/>
+<text x="519" y="95" font-size="18" font-weight="bold" fill="#09655b">PASS</text>
+<text x="175" y="244" font-size="18" font-weight="bold" fill="#a83315">FAIL</text>
+</g>
+<circle cx="152" cy="162" r="15" fill="#b53710" stroke="white" stroke-width="2.5"/>
+<text x="152" y="167" text-anchor="middle" fill="white" font-size="15" font-weight="bold">A</text>
+<circle cx="376" cy="162" r="15" fill="#086b62" stroke="white" stroke-width="2.5"/>
+<text x="376" y="167" text-anchor="middle" fill="white" font-size="15" font-weight="bold">B</text>
+</g>
+<text x="745" y="43" fill="#a5c4d5" letter-spacing="1.3" font-size="15" font-weight="bold">HEAT EQUATION   /   128 × 256 × 256</text>
+<text x="745" y="92" fill="white" font-weight="bold" font-size="32">8,388,608 pairs</text>
+<text x="745" y="132" fill="#8ee8cd" font-weight="bold" font-size="32">15 boundary cells</text>
+<path d="M745 159H1127 M745 259H1127" stroke="#365268"/>
+<circle cx="759" cy="200" r="14" fill="#ffb292"/>
+<text x="759" y="205" font-size="15" text-anchor="middle" fill="#102c42" font-weight="bold">A</text>
+<text x="788" y="206" font-size="19" fill="white">rtol = 2e-07</text>
+<text x="1124" y="206" font-size="19" text-anchor="end" fill="#ffb292" font-weight="bold">FAIL</text>
+<text x="788" y="239" font-size="17" fill="#c1d9e8">Limiting cell  [121, 120, 147]</text>
+<circle cx="759" cy="296" r="14" fill="#8ee8cd"/>
+<text x="759" y="301" font-size="15" text-anchor="middle" fill="#102c42" font-weight="bold">B</text>
+<text x="788" y="302" font-size="19" fill="white">rtol = 1e-06</text>
+<text x="1124" y="302" font-size="19" text-anchor="end" fill="#8ee8cd" font-weight="bold">PASS</text>
+<text x="788" y="335" font-size="17" fill="#c1d9e8">Limiting cell  [125, 136, 136]</text>
+<text x="745" y="382" fill="#c1d9e8" font-size="17">Both queries use atol = 1.5e-07</text>
+</g></svg>

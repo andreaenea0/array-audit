@@ -1,0 +1,3 @@
+include CITATION.cff CHANGELOG.md CONTRIBUTING.md tests/__init__.py
+recursive-include docs *.md *.svg *.tex *.png *.json *.html
+recursive-include examples *.py

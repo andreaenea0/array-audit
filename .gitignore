@@ -9,3 +9,6 @@ dist/
 *.h5
 *.hdf5
 *.zarr/
+.ruff_cache/
+.pytest_cache/
+.coverage

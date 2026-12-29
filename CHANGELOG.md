@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+- Store the exact pointwise tolerance frontier and recheck new policies
+  without reopening data. Inspect the limiting cell in a portable HTML report.
+- Compare different real floating dtypes on request, preserving original bits.
+- Accumulate exact weighted products and sums on nonuniform grids. Test
+  individual slices to isolate drift that cancels over time.
+- Compare real and complex subspaces with positive diagonal mass weights.
+- Combine all modes in version 1 policies, share container fingerprints
+  within a run and emit text or JUnit alongside the existing JSON interface.
+- Add runnable heat and mass examples, oracle tests and measured baselines.
+
 ## 0.4.1
 
 - Separate source, tests, documentation and reproducible experiments.

@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import math
 import tempfile
@@ -161,7 +163,10 @@ class SubspaceTests(unittest.TestCase):
             self.assertEqual(x.reads, y.reads)
 
     def test_known_angles_dense_oracle(self):
-        from scipy.linalg import subspace_angles
+        try:
+            from scipy.linalg import subspace_angles
+        except ImportError:
+            self.skipTest("optional scipy absent")
 
         theta = np.array([0.0, 1e-9, 0.03, 1.2])
         b = self.a * np.cos(theta) + self.q[:, 4:] * np.sin(theta)
@@ -246,10 +251,15 @@ class SubspaceTests(unittest.TestCase):
 
 class InterfaceTests(unittest.TestCase):
     def test_storage_and_cli(self):
-        import h5py
-        import zarr
-
-        with tempfile.TemporaryDirectory() as d:
+        try:
+            import h5py
+            import zarr
+        except ImportError:
+            self.skipTest("optional formats missing")
+        with (
+            tempfile.TemporaryDirectory() as d,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
             root = Path(d)
             a = np.array([[1 + 1j, 0], [0, 2j], [1, 1]], dtype="complex128")
             b = a @ np.array([[2, 1j], [-1j, 3]])

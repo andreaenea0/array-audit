@@ -74,12 +74,17 @@ def ulp_distance(x, y):
 
 
 class Diagnostics:
-    def __init__(self, shape, dtype, sample_limit=8, offsets=None):
+    def __init__(
+        self, shape, dtype, sample_limit=8, offsets=None, *, candidate_dtype=None
+    ):
         self.shape = tuple(shape)
         self.offsets = (0,) * len(self.shape) if offsets is None else tuple(offsets)
         self.dtype = np.dtype(dtype)
         self.hash_a = LogicalHash(dtype, shape)
-        self.hash_b = LogicalHash(dtype, shape)
+        other = self.dtype if candidate_dtype is None else np.dtype(candidate_dtype)
+        self.hash_b = LogicalHash(other, shape)
+        # Different formats have different ULP lattices.
+        self.track_ulp = self.dtype.kind == "f" and self.dtype.str == other.str
         self.bounds_min = self.bounds_max = None
         self.failures = self.runs = 0
         self.last = self.last_start = None
@@ -101,7 +106,7 @@ class Diagnostics:
     def update(self, x, y, ok, count, finite=None, equal=None):
         self.hash_a.update(x)
         self.hash_b.update(y)
-        if self.dtype.kind == "f":
+        if self.track_ulp:
             if finite is None:
                 finite = np.isfinite(x) & np.isfinite(y)
             if equal is None:

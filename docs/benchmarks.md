@@ -1,5 +1,69 @@
 # Reproducible benchmarks
 
+## Tolerance frontier
+
+The [checked-in receipt](heat.json) records a manufactured heat-equation
+mode on a 128 × 256 × 256 grid. The reference evaluates in binary64 before
+storage in binary32. The candidate uses binary32 operations. On this run
+1,570,527 of 8,388,608 pairs agreed exactly. Of the remaining pairs, 15
+were sufficient to represent the complete tolerance boundary. The original
+policy failed 7,106 cells. The first was at `[78, 189, 223]`, while the
+limiting cell was `[121, 120, 147]`. Those are different diagnostics.
+
+```bash
+array-audit demo --frontier --out heat
+python examples/plot_frontier.py heat/heat.json --out heat/frontier.svg
+python examples/frontier_benchmark.py --repeat 3 --queries 1000
+```
+
+| Operation | Median elapsed time |
+|---|---:|
+| Ordinary pointwise scan, including fingerprints | 1.038 s |
+| Same scan with frontier construction | 1.939 s |
+| 1,000 in-memory `recheck` calls with the stored evidence | 0.099 s total |
+
+The two scans use 262,144-element buffers. The query loop fixes `atol=1.5e-7`
+and varies `rtol` from 0 to just below `1e-6`. It includes receipt checksum
+validation but excludes JSON parsing, process startup and plotting. Each
+query recovers the global verdict and thresholds. Only a scan produces new
+failure counts. The script also compares two query results with new scans.
+
+Measurements used Linux on a virtualized AMD EPYC 9V74, Python 3.12.16 and
+NumPy 2.3.5. The fixture was generated locally before timing. The OS page
+cache was not flushed. The 6,254-byte JSON size includes the original
+diagnostics and eight sample failures. Different NumPy builds and math
+libraries may produce different boundary cells. Neither the size reduction
+nor the timings are universal. See [frontier assumptions and worst case](frontier.md).
+
+## Weighted conservation
+
+```bash
+OPENBLAS_NUM_THREADS=1 python examples/weighted_benchmark.py --steps 8
+OPENBLAS_NUM_THREADS=1 python examples/weighted_benchmark.py --steps 64
+python examples/plot_mass_demo.py
+```
+
+The HDF5 benchmark uses two binary64 fields, 131,072 cells per step, static
+nonuniform weights and 65,536-element HDF5 chunks. Two steps have opposing
+coherent density errors. At the third step only one product carries a residual
+of $-2^{-104}$. Computing the weights times the field in binary64 loses it.
+This last case intentionally probes the rounding boundary with zero tolerance.
+The separate 128-cell illustration in the README uses the smaller `demo`
+fixture, which has two injected errors.
+
+| Method | Peak RSS, 8 steps | Peak RSS, 64 steps | Time, 64 steps | Defects found |
+|---|---:|---:|---:|---:|
+| Eager NumPy products and sums | 80.7 MiB | 249.8 MiB | 0.066 s | 2 / 3 |
+| NumPy products and sums, one row at a time | 63.1 MiB | 64.2 MiB | 0.036 s | 2 / 3 |
+| Exact Array Audit, 65,536 cells per block | 64.1 MiB | 64.8 MiB | 0.825 s | 3 / 3 |
+
+Medians of three fresh Linux processes on the same machine, with h5py 3.16.0.
+The 64-step run contains 8,388,608 entries per field. Timings include opening
+and reading the file after generation. Peak RSS includes the process and its
+libraries. Only Array Audit fingerprints the container and computes the exact
+products, budget and witnesses. The streamed NumPy baseline shows the cost of
+these guarantees when a rounded answer is acceptable.
+
 ## Manufactured 3-D heat diffusion
 
 Run the manufactured-solution example, using an analytic heat-equation
@@ -19,6 +83,8 @@ error of 2.38 × 10⁻⁷; the injected error was the only tolerance failure at
 `[64, 128, 128]`. The script prints timings on your hardware. The illustrative figure is generated
 by [examples/plot_heat_diffusion.py](../examples/plot_heat_diffusion.py) (optional
 Matplotlib dependency).
+
+![Manufactured heat field and an injected point defect.](heat-diffusion.svg)
 
 ### Tests
 
@@ -90,7 +156,7 @@ The original file is not bundled or redistributed here. No affiliation or
 endorsement is implied.
 
 
-## Figures in the README
+## Figures in the README and methods pages
 
 The temperature image depicts the public NCEP reanalysis data described
 above after explicitly applying its 0.01 K packing scale. In the displayed
@@ -109,6 +175,8 @@ and SciPy versions.
 
 
 ## Workflow diagrams
+
+![Block extraction for two aligned arrays and a recorded comparison.](workflow.svg)
 
 The two vector schematics are authored in TikZ:
 [`workflow.tex`](workflow.tex) and [`subspace-angle.tex`](subspace-angle.tex). The former shows illustrative three-dimensional block extraction; the latter depicts two planes sharing a line and their nonzero principal angle.

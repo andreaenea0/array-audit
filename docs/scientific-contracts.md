@@ -1,89 +1,125 @@
 # Scientific comparison contracts
 
-The three modes answer different questions. Pointwise tolerance can neither
-identify basis equivalence in a degenerate eigenspace nor bound a global
-sum error. A passing balance does not establish a passing pointwise test.
-Where appropriate, use both checks.
+A local tolerance can hide a coherent mass drift. A change of basis can break
+a pointwise test while preserving the physical eigenspace. Specify the
+properties that should survive a solver change independently.
 
 ## Invariant column spaces
 
-For full-column-rank A and B of shape N × k in the same Euclidean coordinate
-basis, let P_A and P_B be the orthogonal projectors onto their column spaces.
-The largest principal angle gives the operator norm of P_A − P_B; the
-Frobenius distance is the square root of twice the sum of squared principal
-sines. These distances are invariant under nonsingular changes of either
-column basis, including complex phase rotations.
+For full-column-rank $A,B\in\mathbb C^{N\times k}$ in the same row basis, let
+$D=I$ or $D=\operatorname{diag}(w_i)$ with strictly positive real weights.
+Use the inner product $u^*Dv$. The map $u\mapsto D^{1/2}u$ is an isometry to
+Euclidean space. We compute ordinary principal angles between the columns of
+$D^{1/2}A$ and $D^{1/2}B$. A mass-lumped finite-element basis is one application.
 
-A joint sequential tall-skinny QR factors [A B] by stacking each row block
-beneath the retained R from the preceding block. In exact arithmetic
-[A B] = Q R with Q an isometry; applying it preserves all inner products
-of the reduced operands. SVDs of the two k-column blocks of R obtain
-orthonormal bases U and V in at most 2k rows. The singular values of
-V − U(U*V) provide principal sines, avoiding the cancellation of computing
-sqrt(1 − cos² θ) for small θ. Corresponding cosines are obtained from
-U*V. Independent power-of-two operand scaling avoids many overflow and
-underflow cases without changing column spaces.
+![Two planes meeting along a line and the nonzero principal angle.](subspace-angle.svg)
 
-Work buffers are O((block_rows + k)k); no N × N projector is formed.
-This is sequential TSQR, not a distributed solver. Numerical singular
-values, angles and rank tests depend on arithmetic and blocking; these
-are estimates, not certified decisions. Rank smaller than k at the explicit
-relative threshold fails closed. Very ill-conditioned bases can make
-reported angles inaccurate even above the rank threshold. Do not use
-exact zero as a numerical subspace tolerance. There is no automatic
-degeneracy detection, overlap/mass metric, or comparison of eigenvalues.
+For the Euclidean projectors onto the transformed spans, the spectral norm of
+their difference is the largest principal sine. The Frobenius norm is the
+square root of twice the sum of squared principal sines. Both are invariant
+in exact arithmetic under invertible changes of each column basis, including
+complex phases.
 
-References:
-- Demmel et al., *Communication-optimal parallel and sequential QR and LU
-  factorizations*, SIAM J. Sci. Comput. 34 (2012),
-  [DOI 10.1137/080731992](https://doi.org/10.1137/080731992).
-- [LAPACK Users' Guide: eigenvector and invariant subspace conditioning](https://www.netlib.org/lapack/lug/node90.html).
-- [SciPy dense subspace angles](https://docs.scipy.org/doc/scipy/reference/generated/scipy.linalg.subspace_angles.html),
-  used as an independent numerical oracle in the tests.
+A joint sequential tall-skinny QR factors the transformed pair as a single
+matrix. Each step stacks a row block under the retained $R$. In exact arithmetic
+the same isometry maps both reduced operands back to the original row space.
+SVDs of the two $k$-column blocks of $R$ yield orthonormal bases $U,V$ in at
+most $2k$ rows. The singular values of $V-U(U^*V)$ give the principal sines.
+This avoids cancellation from subtracting a squared cosine near one.
+The singular values of $U^*V$ supply the cosines in reverse order.
+
+The implementation separates the mantissa and exponent of each square-root
+weight. It scales rows by powers of two before multiplying by the mantissa
+and rescales each retained operand when a larger block arrives. This avoids
+forming unscaled products that might overflow or underflow. One common
+power of two per operand preserves the span. Components below the working
+dynamic range can still be lost.
+
+For example, consider the two columns $(1,0)^T$ and $(1,10^{-4})^T$.
+Their Euclidean principal sine is about $10^{-4}$. With weights $(1,10^8)$
+the transformed columns become $(1,0)^T$ and $(1,1)^T$. The sine is now
+$1/\sqrt{2}$. The [metric tests](../tests/test_weighted_subspace.py) check
+this case and compare complex bases to an independently transformed dense SciPy solve.
+
+Working buffers scale as $O((b+k)k)$ for $b$ rows per block. The angles and rank
+are floating-point estimates. A singular value must exceed the specified
+fraction of the largest singular value after weighting to count toward rank.
+An ill-conditioned basis can make angles inaccurate even above the threshold.
+There is no automatic cluster selection, eigenvalue comparison or general
+dense mass matrix support.
+
+### References
+
+- Knyazev and Argentati, [Principal angles in a positive definite inner product](https://doi.org/10.1137/S1064827500377332).
+- Demmel et al., [Communication-optimal parallel and sequential QR and LU factorizations](https://doi.org/10.1137/080731992).
+- [SciPy dense subspace angles](https://docs.scipy.org/doc/scipy/reference/generated/scipy.linalg.subspace_angles.html).
 
 ## Exact additive balance
 
-For finite real stored values, the balance is
+For a single field or each specified slice, the user supplies a common
+nonnegative weight at every cell. Omit weights for an ordinary sum.
 
-    D = sum(B) - sum(A)
-    T = atol + rtol |sum(A)|
-    PASS iff |D| <= T.
+$$
+S_A=\sum_i w_i a_i,\qquad S_B=\sum_i w_i b_i,\qquad
+|S_B-S_A|\leq t + r|S_A|.
+$$
 
-All four quantities are evaluated exactly for the represented input values
-and binary64 tolerances, regardless of accumulation order. Each nonzero
-binary64 number is an integer significand times a power of two; every value
-is a multiple of 2^-1074. Split the significand into 32-bit and 21-bit
-limbs, bin by exponent, and accumulate signed limbs within blocks of at
-most 2^20 entries. Even the maximum absolute partial limb sum is less
-than 2^52, so each binary64 integer addition in the bin is exact.
-Recombine the bins using Python integers at the common exponent.
-Binary16 and binary32 convert exactly to binary64 first. Integer inputs
-use signed/unsigned 32-bit limbs and integer partial sums. The final
-threshold comparison uses rational arithmetic. Zero, empty arrays and
-nonfinite inputs are explicitly handled; nonfinite values fail rather
-than being silently excluded. This does not compute weighted integration.
+The products, sums, drift and threshold are exact for the stored real binary
+values and the parsed binary64 tolerances. Multiplying the arrays first in
+floating point can already destroy the information needed for this test.
 
-The receipt encodes exact results as a decimal integer string `mantissa`
-and integer `exponent2`, representing mantissa × 2^exponent2.
-This remains lossless even in consumers without arbitrary-size JSON
-number support. For example, 1 × 2^-18 equals approximately 3.8147e-6.
+For $e=2^{-52}$, take $a=(0,0)$, $b=(1+e,-1)$ and $w=(1-e,1)$. The exact
+drift is $-2^{-104}$. Ordinary binary64 multiplication rounds the first product
+to 1, leaving a computed sum of zero. Even an exact sum of those rounded
+products misses the drift.
 
-The algorithm is a binned exact summation method; exact accumulators
-are established prior art, including R. M. Neal,
-[*Fast exact summation using small and large superaccumulators*](https://arxiv.org/abs/1505.05571).
-The contribution here is integration with bounded source reads, exact
-regression decisions and file fingerprints, not invention of exact summation.
+### How the accumulator works
+
+1. Every finite binary64 value is an integer multiple of $2^{-1074}$.
+   Convert binary16 and binary32 exactly and unpack sign, significand and
+   exponent. Integer inputs retain all 64 bits. Split magnitudes into two
+   base-$2^{32}$ limbs.
+2. For a weighted product use four unsigned 32-by-32 multiplications with
+   explicit carries. Each intermediate product plus one carry is smaller
+   than $2^{64}$. All four result limbs are retained. The exponent shifts
+   add, giving a common quantum of $2^{-2148}$ for weighted sums.
+3. Group each signed limb by exponent in blocks of at most $2^{20}$ cells.
+   Every integer bin partial sum has magnitude less than $2^{52}$. Binary64
+   additions of these integer limbs are exact. Recombine the bins using
+   arbitrary-precision integers and compare to the rational budget.
+4. Serialize a nonzero result as an odd signed decimal integer mantissa and a
+   binary exponent. Zero is encoded as mantissa `"0"` and exponent 0.
+
+Negative or nonfinite weights and all-zero integration domains are rejected.
+Nonfinite field entries make the corresponding sum undefined. Summation cannot
+recover precision lost before the values were written. The same quadrature
+must be appropriate for both fields. Changing meshes or source terms require
+a separate physical model.
+
+Exact accumulators have a long history. See Neal,
+[Fast exact summation using small and large superaccumulators](https://arxiv.org/abs/1505.05571).
+The [implementation](../src/array_audit_balance.py) combines vectorized limb
+products and exponent bins with bounded source reads and compact per-slice
+evidence. The [independent tests](../tests/test_weighted_balance.py) use
+rational products on original values, including binary64 extrema, subnormals,
+mixed-endian integers and the full-width carry case.
 
 ## Reproduction
 
-Run the independent finite-difference eigenproblem and conservative periodic
-cell-mass update:
+```bash
+array-audit demo --out mass
+python examples/eigenmode_contract.py --out /tmp/array-audit-example
+```
 
-    python examples/eigenmode_contract.py --out /tmp/array-audit-example
+The first command generates an eight-step periodic upwind trajectory.
+A volume of 0.5 m³ crosses each cell face per step. Cell volumes alternate
+between 1 and 4 m³. Equal and opposite density changes of $2^{-20}$ kg/m³
+are injected at step 3 and reversed at step 4. Across 64 pairs, the first
+mass discrepancy is $64(4-1)2^{-20}=3\cdot 2^{-14}$ kg. The two discrepancies
+cancel over time, so each snapshot needs its own balance.
 
-The eigenproblem is analytic discrete sine modes versus independent SciPy
-ARPACK sparse solver, not artificial relabeling of a single solver result.
-The perturbed problem adds a potential 25x. The cell-mass test uses a
-periodic convex mix of one cell and three translates with precisely representable dyadic values and
-then an artificial coherent bias. Both demonstrate distinctions between
-the test contracts, not solver accuracy in general.
+The second experiment compares analytic discrete sine modes with independently
+computed sparse eigenvectors of a Dirichlet Laplacian and a perturbed operator.
+It also tests an unweighted conservative update followed by a coherent bias.
+
+![A pointwise pass can hide a global drift in a 4,096-cell unweighted update.](conservation-balance.png)
