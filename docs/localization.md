@@ -7,6 +7,8 @@ the reference and the new candidate.
 
 ## A storage decision
 
+[Try the experiment in your browser](https://andreaenea0.github.io/array-audit/) or [run it on your own data](#use-your-own-fields).
+
 Store a standing wave on a square membrane with fixed edges. On the 256 × 256
 interior grid, evaluate
 

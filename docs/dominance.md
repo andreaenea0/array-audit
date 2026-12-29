@@ -15,6 +15,8 @@ alone cannot reconstruct that set.
 
 ## One cell in a heat field
 
+[Compare the two tolerance frontiers in your browser](https://andreaenea0.github.io/array-audit/heat.html).
+
 The [heat example](../src/array_audit/demo.py) evaluates a solution of
 the heat equation on a unit cube with zero boundary conditions,
 

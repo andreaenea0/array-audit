@@ -6,21 +6,23 @@ Array Audit checks a numerical change against **every** absolute and relative
 tolerance pair the old run passed. Keep a small JSON baseline, map the losses
 back to the array and replay a failing case in CI.
 
-[Download the interactive map](https://github.com/andreaenea0/array-audit/raw/refs/heads/main/docs/index.html) · [Quick start](#quick-start) · [Comparison methods](#comparison-methods) · [Benchmarks](docs/benchmarks.md) · [CLI](docs/usage.md)
+**[Try the live demo](https://andreaenea0.github.io/array-audit/)** · [Quick start](#quick-start) · [Comparison methods](#comparison-methods) · [Benchmarks](docs/benchmarks.md) · [CLI](docs/usage.md)
 
 ## Two ways to store a wave
 
-Store the same wave in FP16 and scaled int16. Both use 16 bits per
-sample. **RMS error falls by a factor of 8. Peak error falls by a factor of 16.**
-Is the new format safe to use?
+A change from FP16 to scaled int16 keeps the same 16 bits per sample.
+On this standing wave, **RMS error drops by a factor of 8 and peak error
+by a factor of 16**. Which users would still see a regression?
 
 <p align="center">
+<a href="https://andreaenea0.github.io/array-audit/">
 <picture>
   <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="docs/figures/membrane-compact-dark.svg">
   <source media="(max-width: 580px)" srcset="docs/figures/membrane-compact.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/membrane-dark.svg">
   <img src="docs/figures/membrane.svg" width="100%" alt="A vibrating membrane, a scatter plot of fixed-point error versus amplitude, and a map of the 2,060 cells above the FP16 limit. The line links the error at row 64, column 3 to its position near a node.">
 </picture>
+</a>
 </p>
 
 Follow cell `[64, 3]`. It sits near a zero of the wave, where fixed spacing is
@@ -33,8 +35,8 @@ pair and retains an 8.26-fold reduction in RMS error. It uses 17 bits per sample
 including a one-bit selector. With these two encodings, changing any fewer
 cells leaves a failure.
 
-Open the downloaded HTML file locally. Try **Play sweep**, select a point, then choose **Apply repair**.
-[Experiment, proof and limits](docs/localization.md).
+[Open the map](https://andreaenea0.github.io/array-audit/), select a cell and choose **Apply repair** to see
+its error move below the blue line. [Proof and limits](docs/localization.md) · [Offline HTML](https://github.com/andreaenea0/array-audit/raw/refs/heads/main/docs/index.html)
 
 ## Quick start
 
@@ -64,7 +66,7 @@ as the demo, with up to 16,384 affected cells.
 ### Smallest repair in Python
 
 Both runs below have a maximum absolute error of 4 and a maximum relative
-error of 2. Can you spot the lost tolerance?
+error of 2. Only the middle value changes.
 
 ```python
 import numpy as np
@@ -86,7 +88,7 @@ assert diff(baseline, compare(ref, repaired, frontier=True))["passed"]
 
 The second value has an error of 3.5. Its allowance is
 $1.5 + 0.5 \times 3 = 3$. Both maxima miss that change.
-The mask identifies where to investigate. For coupled simulations, verify
+The mask identifies the affected position. For coupled simulations, verify
 the repaired field against its physical constraints before using it.
 
 ## When the arrays are gone
@@ -102,12 +104,14 @@ array-audit diff stable.json trial.json --format html > change.html
 ```
 
 <p align="center">
+<a href="https://andreaenea0.github.io/array-audit/heat.html">
 <picture>
   <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="docs/figures/workflow-compact-dark.svg">
   <source media="(max-width: 580px)" srcset="docs/figures/workflow-compact.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/workflow-dark.svg">
   <img src="docs/figures/workflow.svg" width="100%" alt="Two heat fields, the distribution of their errors and the tolerances lost when one value moves three floating-point steps. The hatched area lies between the original and changed frontiers.">
 </picture>
+</a>
 </p>
 
 In this heat equation experiment, **15 cells out of 8,388,608** determine the
@@ -115,7 +119,7 @@ entire tolerance boundary. Moving one value three floating-point steps changes
 neither the maximum error nor the 7,106 failures at the original policy.
 The hatched region reveals the lost tolerances.
 
-[Open in Colab](https://colab.research.google.com/github/andreaenea0/array-audit/blob/main/examples/tolerance_frontier.ipynb) · [Download the comparison](https://github.com/andreaenea0/array-audit/raw/refs/heads/main/docs/heat.html) · [Reproduce the experiment](docs/dominance.md#one-cell-in-a-heat-field)
+[Open in Colab](https://colab.research.google.com/github/andreaenea0/array-audit/blob/main/examples/tolerance_frontier.ipynb) · [Explore the two runs](https://andreaenea0.github.io/array-audit/heat.html) · [Reproduce the experiment](docs/dominance.md#one-cell-in-a-heat-field)
 
 ## Comparison methods
 
