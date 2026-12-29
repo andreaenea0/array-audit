@@ -17,12 +17,13 @@ python examples/frontier_benchmark.py --repeat 3 --queries 1000
 
 | Operation | Median elapsed time |
 |---|---:|
-| Ordinary pointwise scan, including fingerprints | 0.975 s |
-| Same scan with frontier construction | 1.861 s |
-| 1,000 in-memory `recheck` calls with the stored evidence | 0.100 s total |
-| 1,000 in-memory `diff` calls on the two recorded frontiers | 0.634 s total |
+| Ordinary pointwise scan, including fingerprints | 1.007 s |
+| Same scan with frontier construction | 2.043 s |
+| 1,000 in-memory `recheck` calls with the stored evidence | 0.097 s total |
+| 1,000 in-memory `diff` calls on the two recorded frontiers | 0.675 s total |
+| `locate` on the modified heat field against the saved baseline | 0.573 s |
 
-The two scans use 262,144-element buffers. The query loop fixes `atol=1.5e-7`
+The scans use 262,144-element buffers. The query loop fixes `atol=1.5e-7`
 and varies `rtol` from 0 to just below `1e-6`. It includes receipt checksum
 validation but excludes JSON parsing, process startup and plotting. Each
 query recovers the global verdict and thresholds. Only a scan produces new
@@ -33,6 +34,13 @@ checksum validation, the two exact sweeps and the search for a binary64
 replay. It excludes generating [the single-cell edit](dominance.md#one-cell-in-a-heat-field),
 recording the two frontiers, reading JSON and drawing the report. The batch
 tests the cost of the Python API on this pair. Larger hulls cost more.
+
+The `locate` measurement reads the reference and the modified NPY file,
+checks fingerprints, classifies every position and returns a summary with
+an exact certificate. It finds only `[121, 120, 147]`. It excludes generating
+the candidate, writing a mask and drawing an HTML map. It reuses the saved
+baseline and skips building the new frontier. The pointwise scan also
+computes absolute and relative extrema. Their timings cover different work.
 
 Measurements used Linux on a virtualized AMD EPYC 9V74, Python 3.12.16 and
 NumPy 2.3.5. The fixture was generated locally before timing. The OS page
@@ -165,7 +173,10 @@ endorsement is implied.
 
 ## Rebuild the figures
 
-The two README plates use experiment outputs, including the binding
+The opening [membrane plate](figures/membrane.tex) combines TikZ typesetting
+with [vector layers](figures/membrane.py) computed from decoded fields and
+the exact regression mask. The same [experiment](localization.md) generates
+the standalone `docs/index.html`. The other plates use the binding
 coordinate, actual binary32 error bands and independently computed
 eigenvectors. The [drawing code](figures/draw.py) emits TikZ paths, then
 compiles the [workflow](figures/workflow.tex) and [eigenspaces](figures/modes.tex)
@@ -177,6 +188,9 @@ The Python extra installs the contour and SVG tools. Run from a checkout.
 
 ```bash
 python -m pip install '.[figures]'
+array-audit demo --membrane --out wave
+cp wave/map.html docs/index.html
+python docs/figures/membrane.py
 array-audit demo --frontier --out heat
 OPENBLAS_NUM_THREADS=1 python examples/eigenmode_contract.py --out modes
 python docs/figures/draw.py --heat heat --modes modes

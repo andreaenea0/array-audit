@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from array_audit import compare
+from array_audit import compare, locate
 from array_audit.storage import _c_order_slices
 
 try:
@@ -54,6 +54,26 @@ class Formats(unittest.TestCase):
         self.temp.cleanup()
 
     def check(self, path, selector):
+        baseline = compare(self.b, self.b, frontier=True)
+        result, mask = locate(
+            baseline,
+            path,
+            self.a,
+            reference_dataset=selector,
+            chunk_elements=7,
+            return_mask=True,
+        )
+        self.assertEqual(result["regressed_elements"], 2)
+        np.testing.assert_array_equal(mask, self.x != self.y)
+        if path.is_dir():
+            with self.assertRaisesRegex(ValueError, "outside"):
+                locate(
+                    baseline,
+                    path,
+                    self.a,
+                    reference_dataset=selector,
+                    mask_path=path / "mask.npy",
+                )
         expected = compare(self.a, self.b, atol=0.25)
         actual = compare(
             self.a, path, candidate_dataset=selector, atol=0.25, chunk_elements=7

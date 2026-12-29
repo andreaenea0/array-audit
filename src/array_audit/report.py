@@ -31,6 +31,12 @@ def _ratio(value):
 
 
 def _describe(r):
+    if r.get("mode") == "locate":
+        detail = f"{r['regressed_elements']:,}/{r['elements']:,} cells lose at least one baseline tolerance pair"
+        samples = r["diagnostics"]["first_failures"]
+        if samples:
+            detail += f", first at {samples[0]['coordinate']}"
+        return detail
     if r.get("mode") == "diff":
         change = r["regression"] or r["improvement"]
         if change is None:

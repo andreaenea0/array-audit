@@ -8,16 +8,17 @@ Comparison commands write strict JSON to stdout by default. Logs and errors go t
 | `array-audit REF CAND` | Same shape and dtype by default | `--atol`, `--rtol`, `--region`, `--equal-nan`, `--allow-mixed-float`, `--frontier`, `--failure-samples` |
 | `array-audit record REF CAND` | Same pointwise inputs | Dataset, region and dtype options |
 | `array-audit diff OLD.json NEW.json` | Two frontiers against the same reference | `--format text`, `json`, `junit` or `html` |
+| `array-audit locate OLD.json REF NEW` | Baseline frontier, same reference and trial array | `--mask NEW.npy`, `--failure-samples`, `--format html` for 2-D maps |
 | `array-audit recheck RECEIPT` | Saved pointwise frontier | `--atol`, `--rtol`, `--case` |
 | `array-audit balance REF CAND` | Same shape, real inputs | `--atol`, `--rtol`, `--weights`, `--per-slice` |
 | `array-audit subspace REF CAND` | Same matrix shape and `--max-sin` | `--weights`, `--rank-rtol`, `--chunk-rows` |
 | `array-audit suite POLICY` | One or more named cases | `--chunk-elements` |
-| `array-audit demo` | No input files | `--out NEW_DIR`, `--frontier` with `--out` |
+| `array-audit demo` | No input files | `--out NEW_DIR`, `--frontier` or `--membrane` with `--out` |
 
 `--format text` prints a short explanation. `--summary` prints the same explanation
 to stderr while retaining a machine-readable stdout. `--format junit` emits one
 XML test case per check. `--format html` creates a self-contained, interactive
-report for pointwise, diff and recheck commands. On incompatible shapes or dtypes,
+report for pointwise, diff, locate and recheck commands. On incompatible shapes or dtypes,
 the pointwise HTML output reports the failure without a chart.
 
 ## Recording a baseline
@@ -40,9 +41,23 @@ policy improves. Its HTML view initially selects a distinguishing binary64
 pair when available. Moving the cursor changes the displayed decisions only.
 See [how the global test works](dominance.md).
 
+## Finding every affected cell
+
+```bash
+array-audit locate baseline.json reference.npy trial.npy --mask loss.npy --format text
+```
+
+Every true entry in `loss.npy` loses at least one absolute and relative
+tolerance pair the whole baseline passed. Supply the original reference
+and the new field. Use `--reference-dataset` and `--candidate-dataset` to
+select variables. The region and comparison settings come from `baseline.json`.
+The NPY path must be new. For a nonempty 2-D region with up to 16,384
+affected positions, use `--format html > map.html` to inspect each loss and
+try a replay. See the [map, proof and data disclosure](localization.md).
+
 ## NumPy inputs
 
-The Python functions `compare`, `compare_balance` and `compare_subspace`
+The Python functions `compare`, `locate`, `compare_balance` and `compare_subspace`
 accept file paths, plain NumPy arrays and memmaps in any combination.
 This includes weights. Strided, transposed and read-only views work directly.
 The caller must keep the underlying memory unchanged for the full call.

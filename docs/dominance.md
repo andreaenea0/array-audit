@@ -9,6 +9,10 @@ pair. Use it when that is the compatibility guarantee you want. If your
 application has a single approved budget, use a pointwise check at that
 budget. Both approaches require a trusted reference.
 
+If you still have the reference and the trial output, [`locate`](localization.md)
+returns every position that can break a passing pair. The two saved frontiers
+alone cannot reconstruct that set.
+
 ## One cell in a heat field
 
 The [heat example](../src/array_audit/demo.py) evaluates a solution of

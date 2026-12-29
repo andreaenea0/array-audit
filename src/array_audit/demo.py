@@ -1,4 +1,4 @@
-"""Run a mass conservation example or explore a heat field tolerance frontier."""
+"""Reproduce the conservation, heat field and membrane experiments."""
 
 from __future__ import annotations
 
@@ -100,10 +100,9 @@ def _run(root):
     return 0
 
 
-def changed_heat(a, b, receipt):
-    """Move one binding binary32 value three representable steps away from a."""
+def changed_field(b, receipt):
+    """Move one binding binary32 value three representable steps away from the reference."""
     from .frontier import recheck
-    from .pointwise import compare
 
     witness = recheck(receipt, rtol=3e-7)["binding_witness"]
     if witness is None:
@@ -116,8 +115,18 @@ def changed_heat(a, b, receipt):
     )
     for _ in range(3):
         changed[index] = np.nextafter(changed[index], direction)
+    return changed
+
+
+def changed_heat(a, b, receipt):
+    from .pointwise import compare
+
     return compare(
-        a, changed, frontier=True, atol=receipt["atol"], rtol=receipt["rtol"]
+        a,
+        changed_field(b, receipt),
+        frontier=True,
+        atol=receipt["atol"],
+        rtol=receipt["rtol"],
     )
 
 
@@ -148,22 +157,103 @@ def heat_example(root):
     return 0
 
 
+def membrane_fields():
+    """Superpose the (3,5) and (5,3) modes of a fixed square membrane."""
+    t = np.arange(1, 257, dtype=np.float64) * np.pi / 257
+    xy = np.outer(np.sin(3 * t), np.sin(5 * t))
+    field = xy + xy.T
+    field /= np.max(np.abs(field))
+    floating = field.astype(np.float16).astype(np.float64)
+    fixed = np.rint(32767 * field).astype(np.int16).astype(np.float64) / 32767
+    return field, floating, fixed
+
+
+def mixed_payload(field, use_fp16):
+    """One 16-bit word per sample and a separate packed selector in C order."""
+    words = np.rint(32767 * field).astype("<i2").view("<u2")
+    words[use_fp16] = field[use_fp16].astype("<f2").view("<u2")
+    return words, np.packbits(use_fp16)
+
+
+def decode_mixed(words, selector):
+    """Decode without the reference or either of the original runs."""
+    use_fp16 = (
+        np.unpackbits(selector, count=words.size).astype(bool).reshape(words.shape)
+    )
+    decoded = words.view("<i2").astype(np.float64) / 32767
+    decoded[use_fp16] = words[use_fp16].view("<f2")
+    return decoded
+
+
+def membrane_example(root):
+    """Compare two 16-bit encodings after decoding both to binary64."""
+    from .dominance import diff
+    from .pointwise import compare
+    from .view.location import render_location
+
+    a, b, c = membrane_fields()
+    for name, field in (("reference", a), ("fp16", b), ("fixed", c)):
+        np.save(root / f"{name}.npy", field)
+    baseline, trial = [
+        compare(a, field, frontier=True, failure_samples=0) for field in (b, c)
+    ]
+    result, page = render_location(
+        baseline, a, c, mask_path=root / "loss.npy", membrane=True
+    )
+    mask = np.load(root / "loss.npy", allow_pickle=False)
+    words, selector = mixed_payload(a, mask)
+    np.save(root / "words.npy", words)
+    np.save(root / "selector.npy", selector)
+    mixed = decode_mixed(words, selector)
+    repaired = compare(a, mixed, frontier=True, failure_samples=0)
+    validation = diff(baseline, repaired)
+    if not validation["passed"] or not np.array_equal(mixed, np.where(mask, b, c)):
+        raise ValueError("the encoded repair did not preserve the baseline")
+    for name, record in (("fp16", baseline), ("fixed", trial), ("mixed", repaired)):
+        (root / f"{name}.json").write_text(
+            json.dumps(record, sort_keys=True, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+    for name, sample in (("FP16", b), ("Fixed", c), ("Mixed", mixed)):
+        error = np.abs(a - sample)
+        print(f"{name:5}  RMS {np.sqrt(np.mean(error**2)):.6g}  peak {error.max():.6g}")
+    print(summary(diff(baseline, trial)))
+    (root / "map.html").write_text(page + "\n", encoding="utf-8")
+    print(summary(result))
+    print(
+        f"\nRestore FP16 at marked cells. The selector adds {selector.nbytes:,} bytes."
+    )
+    print(summary(validation))
+    print(f"Open {root / 'map.html'} locally to inspect the repair.")
+    return 0
+
+
 def demo_main(argv):
     parser = argparse.ArgumentParser(prog="array-audit demo", description=__doc__)
     parser.add_argument(
         "--out", type=Path, help="keep the inputs and policy in a new directory"
     )
-    parser.add_argument(
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--membrane",
+        action="store_true",
+        help="compare two 16-bit encodings and map every lost tolerance",
+    )
+    group.add_argument(
         "--frontier",
         action="store_true",
         help="write two 32 MiB heat fields, JSON and an interactive HTML report",
     )
     args = parser.parse_args(argv)
+    if args.membrane and args.out is None:
+        parser.error("--membrane needs --out NEW_DIRECTORY to keep the map")
     if args.frontier and args.out is None:
         parser.error("--frontier needs --out NEW_DIRECTORY to keep the report")
     try:
         if args.out is not None:
             args.out.mkdir(parents=True, exist_ok=False)
+            if args.membrane:
+                return membrane_example(args.out)
             return heat_example(args.out) if args.frontier else _run(args.out)
         with tempfile.TemporaryDirectory(prefix="array-audit-") as root:
             return _run(Path(root))

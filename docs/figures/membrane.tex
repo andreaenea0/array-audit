@@ -1,0 +1,53 @@
+\documentclass[border=0pt]{standalone}
+\input{type.tex}
+% Vector data layers from membrane.py. Coordinates are in bp from top left.
+\newcommand{\encodefield}{%
+  \node[head] at (160,25) {Encode one field};
+  \node at (160,332) {$256\times256$ samples};
+  \node[small] at (160,355) {FP16 and scaled int16};
+}
+\newcommand{\errorplot}{%
+  \node[head] at (160,25) {Compare errors};
+  \draw[axis] (48,92) -- (48,276) -- (293,276);
+  \foreach \x/\v in {48/0,108/0.01,168/0.02,228/0.03,288/0.04} {
+    \draw[axis] (\x,276) -- ++(0,4);
+    \node[small,anchor=north] at (\x,285) {\v};
+  }
+  \foreach \y/\v in {276/0,221/5,166/10,111/15} {
+    \draw[axis] (48,\y) -- ++(-4,0);
+    \node[small,anchor=east] at (39,\y) {\v};
+  }
+  \node[anchor=west] at (46,68) {Fixed-point error $\;(\times\,10^{-6})$};
+  \node at (163,332) {Reference magnitude $\;|a_i|$};
+  \draw[blue,line width=1.6bp] (58,355) -- (80,355);
+  \node[small,anchor=west] at (87,355) {FP16 compatibility limit};
+}
+\newcommand{\losscells}{%
+  \node[head] at (160,25) {Locate the losses};
+  \node at (160,332) {\textcolor{signal}{\bfseries 2,060 affected cells}};
+  \node[small] at (160,355) {Losses trace the nodal lines};
+}
+\begin{document}
+\begin{tikzpicture}[y=-1bp]
+  \ifdefined\compactplate
+    \path[use as bounding box] (0,0) rectangle (640,925);
+    \begin{scope}[shift={(80,370)},scale=1.5,transform shape]\losscells\end{scope}
+  \else
+    \path[use as bounding box] (0,0) rectangle (960,373);
+    \begin{scope}[shift={(640,0)}]\losscells\end{scope}
+  \fi
+  \encodefield
+  \begin{scope}[shift={(320,0)}]\errorplot\end{scope}
+  \draw[flow] (268,25) -- (376,25);
+  \ifdefined\compactplate\else
+    \draw[flow] (586,25) -- (692,25);
+    \draw[white, line width=3bp] (550,111.28) -- (676,119.5);
+    \draw[ink, line width=.9bp] (550,111.28) -- (676,119.5);
+    \foreach \x/\y in {543.327/111.2774,675.5/119.5} {
+      \draw[white,line width=3bp] (\x,\y) circle (6bp);
+      \draw[ink,line width=1bp] (\x,\y) circle (6bp);
+    }
+    \node[fill=paper,inner sep=2bp,font=\sffamily\scaleat{14}] at (611,115.5) {$[64,3]$};
+  \fi
+\end{tikzpicture}
+\end{document}

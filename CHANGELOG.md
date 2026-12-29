@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+
+- Add `locate` to Python and the CLI. Find every cell that can break any
+  previously passing tolerance pair. Return exact certificates and optionally
+  stream a boolean NPY mask. The old candidate is unnecessary.
+- Link a 2-D map to an error plot in a standalone HTML report. Inspect
+  individual cells, sweep tolerances and replay verified failures offline.
+- Add a [mixed precision experiment](docs/localization.md) with a packed
+  selector, an independently decoded result and a full compatibility check.
+  Extend the heat benchmark to measure localization.
+- Keep pointwise receipts, saved frontiers and the `diff` contract compatible.
+
 ## 0.6.0
 
 - Add `record` and `diff` to check whether a release preserves all previously

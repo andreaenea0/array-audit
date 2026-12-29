@@ -141,7 +141,8 @@ def _document(receipt, candidate=None, comparison=None):
     )
     root = files(__package__)
     template = root.joinpath("report.html").read_text(encoding="utf-8")
-    script = root.joinpath("frontier.js").read_text(encoding="utf-8")
+    script = root.joinpath("arithmetic.js").read_text(encoding="utf-8")
+    script += "\n" + root.joinpath("frontier.js").read_text(encoding="utf-8")
     return (
         template.replace("@@CHART@@", chart)
         .replace("@@SCRIPT@@", script)

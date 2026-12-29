@@ -10,8 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
-from array_audit import compare, diff, recheck
-from array_audit.demo import changed_heat, heat_fields
+from array_audit import compare, diff, locate, recheck
+from array_audit.demo import changed_field, heat_fields
 
 
 def run(root, repeat, queries):
@@ -30,7 +30,16 @@ def run(root, repeat, queries):
         for i in range(queries):
             recheck(saved, atol=kwargs["atol"], rtol=i * 1e-6 / queries)
         sweeps.append(time.perf_counter() - start)
-    changed = changed_heat(a, b, saved)
+    trial = root / "trial.npy"
+    np.save(trial, changed_field(b, saved))
+    changed = compare(a, trial, **kwargs, frontier=True)
+    maps = []
+    for _ in range(repeat):
+        start = time.perf_counter()
+        report = locate(saved, a, trial)
+        maps.append(time.perf_counter() - start)
+    assert report["regressed_elements"] == 1
+
     comparisons = []
     for _ in range(repeat):
         start = time.perf_counter()
@@ -38,6 +47,10 @@ def run(root, repeat, queries):
             change = diff(saved, changed)
         comparisons.append(time.perf_counter() - start)
     assert change["relation"] == "regressed"
+    assert (
+        report["diagnostics"]["first_failures"][0]["coordinate"]
+        == change["regression"]["binding_witness"]["coordinate"]
+    )
     if (replay := change["regression"]["replay"]) is not None:
         assert recheck(saved, **replay)["passed"]
         assert not recheck(changed, **replay)["passed"]
@@ -60,6 +73,7 @@ def run(root, repeat, queries):
             "frontier": statistics.median(builds),
             "sweep": statistics.median(sweeps),
             "diff_batch": statistics.median(comparisons),
+            "locate": statistics.median(maps),
         },
     }
 

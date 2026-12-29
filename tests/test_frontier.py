@@ -225,7 +225,7 @@ class FrontierTests(unittest.TestCase):
                 expected.append([r["passed"], r["minimum_atol"], r["minimum_rtol"]])
         code = (
             files("array_audit.view")
-            .joinpath("frontier.js")
+            .joinpath("arithmetic.js")
             .read_text(encoding="utf-8")
         )
         code += """

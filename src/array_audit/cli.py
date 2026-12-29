@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from .dominance import diff
+from .localization import locate
 from .pointwise import compare
 from .report import emit, report_options, summary
 from .version import VERSION
@@ -46,7 +47,7 @@ def _parse_region(value):
         ) from exc
 
 
-def _pointwise_inputs(parser):
+def _array_inputs(parser):
     parser.add_argument("reference", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument(
@@ -57,6 +58,17 @@ def _pointwise_inputs(parser):
         "--candidate-dataset",
         help="internal HDF5/Zarr dataset or NetCDF raw variable path",
     )
+    parser.add_argument(
+        "--failure-samples",
+        type=int,
+        default=8,
+        help="include at most 0–1000 failing coordinates and values",
+    )
+    parser.add_argument("--chunk-elements", type=int, default=262144)
+
+
+def _pointwise_inputs(parser):
+    _array_inputs(parser)
     parser.add_argument("--equal-nan", action="store_true")
     parser.add_argument(
         "--allow-mixed-float",
@@ -68,13 +80,43 @@ def _pointwise_inputs(parser):
         type=_parse_region,
         help="compare a shared region, one start:stop per axis",
     )
-    parser.add_argument(
-        "--failure-samples",
-        type=int,
-        default=8,
-        help="include at most 0–1000 failing coordinates and values",
+
+
+def _locate_main(argv):
+    parser = argparse.ArgumentParser(
+        prog="array-audit locate",
+        description="Find all cells losing any tolerance pair the baseline passed.",
     )
-    parser.add_argument("--chunk-elements", type=int, default=262144)
+    parser.add_argument("baseline", type=Path, help="saved frontier JSON")
+    _array_inputs(parser)
+    parser.add_argument(
+        "--mask", type=Path, help="write the exact boolean mask to a new .npy file"
+    )
+    report_options(parser, html=True)
+    args = parser.parse_args(argv)
+    try:
+        baseline = json.loads(args.baseline.read_bytes())
+        options = dict(
+            reference_dataset=args.reference_dataset,
+            candidate_dataset=args.candidate_dataset,
+            failure_samples=args.failure_samples,
+            chunk_elements=args.chunk_elements,
+            mask_path=args.mask,
+        )
+        if args.format == "html":
+            from .view.location import render_location
+
+            result, document = render_location(
+                baseline, args.reference, args.candidate, **options
+            )
+            if args.summary:
+                print(summary(result), file=sys.stderr)
+            print(document)
+            return 0 if result["passed"] else 1
+        return emit(locate(baseline, args.reference, args.candidate, **options), args)
+    except (OSError, ValueError, TypeError, OverflowError) as exc:
+        print(f"array-audit locate: {exc}", file=sys.stderr)
+        return 2
 
 
 def _record_main(argv):
@@ -102,6 +144,8 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] == "record":
         return _record_main(argv[1:])
+    if argv and argv[0] == "locate":
+        return _locate_main(argv[1:])
     if argv and argv[0] == "diff":
         return _diff_main(argv[1:])
     if argv and argv[0] == "recheck":
@@ -127,6 +171,7 @@ def main(argv=None):
   demo       Reproduce hidden regressions on synthetic data
   record     Capture tolerance constraints for a later diff or recheck
   diff       Find tolerance policies lost or gained between two runs
+  locate     Map every cell that loses a previously passing policy
   recheck    Query new tolerances using a saved frontier, without the arrays
   balance    Compare exact sums or weighted integrals, optionally per slice
   subspace   Measure principal angles between invariant spaces
