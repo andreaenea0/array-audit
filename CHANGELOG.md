@@ -3,7 +3,7 @@
 ## 0.4.1
 
 - Separate source, tests, documentation and reproducible experiments.
-- Add a numerical-data-derived editorial cover and its generating script.
+- Document input/output contracts with three data-derived scientific figures and generating scripts.
 - Preserve the installed command and Python module names.
 
 ## 0.4.0

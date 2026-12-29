@@ -1,125 +1,194 @@
 # Array Audit
 
-![One space, many bases: analytic and independently computed numerical eigenvectors surrounding their common invariant spectral density.](docs/eigenmode-cover.png)
+**Numerical verification for scientific data and simulation results.**
 
-**Numerical regression at the level where equivalence is defined.**
+Array Audit verifies whether two numerical results agree at a specified
+tolerance, even when the data are too large to load into memory. It is
+designed for regression testing of scientific software, solver changes,
+hardware ports and conversions between storage formats.
 
-Two eigensolvers can return entirely different eigenvectors while computing the
-same degenerate eigenspace. Conversely, a field can satisfy every pointwise
-tolerance while violating a conserved integral.
+An elementwise test alone is not always the appropriate criterion: equivalent
+eigenvectors may look different, and individually acceptable errors may
+accumulate into a violation of conservation. Array Audit implements three
+distinct mathematical tests to address these cases.
 
-Array Audit distinguishes these cases with three comparison modes. Each reads
-local scientific data in bounded blocks and records the input fingerprints,
-comparison policy and numerical result in a JSON receipt.
+### Input and output
 
-| Comparison | Mathematical object | Method |
-|---|---|---|
-| Values | Indexed field | Certified pointwise tolerance; canonical bit fingerprint |
-| Subspace | Column space in a common Euclidean basis | Joint tall-skinny QR and principal angles |
-| Balance | Unweighted sum of stored cell quantities | Exact binary accumulator and rational threshold |
+| Input | Output |
+|---|---|
+| Reference array or dataset | Pass/fail with explicit comparison policy |
+| Candidate array or dataset | Discrepancy measures and failure coordinates where applicable |
+| User-defined tolerance or rank threshold | JSON receipt with SHA-256 input fingerprints |
 
-## A case ordinary array comparison cannot resolve
-
-On a 64 × 64 finite-difference Dirichlet Laplacian, the two modes
-`sin(πx)sin(2πy)` and `sin(2πx)sin(πy)` share an eigenvalue. An independent
-sparse eigensolver can return a rotated basis. The regression test must compare
-the invariant subspace rather than the individual columns.
-
-| Numerical solution | Pointwise failures | Largest principal sine | Subspace verdict |
-|---|---:|---:|---|
-| Same operator, independent eigensolver | 8,192 / 8,192 | 3.02 × 10⁻¹⁴ | PASS |
-| Perturbed operator, potential 25x | 8,192 / 8,192 | 0.17827 | FAIL |
-
-Both solutions have eigenproblem residual below 3 × 10⁻¹¹. The dense SciPy
-principal-angle oracle agrees with the streamed result within 10⁻¹².
-The thresholds were absolute pointwise 10⁻⁶, relative 10⁻⁵, and maximum
-principal sine 10⁻⁶.
-
-A second example is a periodic, exactly representable cell-mass update:
-all 4,096 values in a coherently biased result pass a pointwise threshold of
-10⁻⁸, but their exact sum drifts by 2⁻¹⁸, exceeding the independently
-specified conservation budget of 10⁻⁷.
-
-The cover depicts the measured eigenproblem: two orthonormal bases and their shared projector density. The signed mode fields and invariant density use the computed arrays. Reproduce both experiments with
-[`examples/eigenmode_contract.py`](examples/eigenmode_contract.py).
-[Mathematical methods and limitations](docs/scientific-contracts.md).
+Supported local formats: **NumPy, HDF5, Zarr and raw NetCDF**. The engine
+reads bounded blocks rather than materializing the full dataset.
 
 ## Installation
-
-Python 3.10+; MIT license. Install from GitHub:
 
 ```bash
 pip install 'array-audit[all] @ git+https://github.com/andreaenea0/array-audit.git'
 ```
 
-NumPy is the only required dependency. HDF5, Zarr and classic NetCDF support
-are optional. No PyPI release is currently published.
+Python 3.10+ and NumPy are required. The `all` extra adds optional storage
+dependencies. No PyPI release is currently published.
 
-## Usage
+## Pointwise verification
+
+Find the entries of a numerical field that violate a prescribed error
+tolerance. For reference values $a_i$ and candidate values $b_i$, the test is:
+
+$$ |b_i-a_i| \leq \tau_a+\tau_r|a_i|. $$
+
+The implementation uses outward-rounded intervals and an exact rational
+fallback at ambiguous floating-point boundaries. For integer inputs,
+differences are computed exactly.
+
+![Reference atmospheric temperature and a deliberately injected localized error in one spatial slice.](docs/pointwise-field.png)
+
+*Public NCEP reanalysis subset, one spatial slice. An artificial 0.1 K
+perturbation affects 15 cells in this slice and 60 cells across four time
+steps; the unmodified field is shown on the left.*
 
 ```bash
-# Indexed numerical field, tolerance relative to the reference.
-array-audit reference.npy candidate.npy --atol 1e-8 --rtol 1e-6
-
-# Invariant eigenspace; columns span the chosen degenerate cluster.
-array-audit subspace reference.npy candidate.h5 \
-  --candidate-dataset /eigenvectors --max-sin 1e-6 --chunk-rows 4096
-
-# Exact unweighted balance, including mixed real dtypes.
-array-audit balance mass_before.npy mass_after.zarr \
-  --candidate-dataset /mass --atol 1e-7
-
-# Named pointwise comparisons, separate policies and regions.
-array-audit suite policy.json
+array-audit reference.npy candidate.h5 \
+  --candidate-dataset /temperature --atol 1e-8 --rtol 1e-6
 ```
 
-The Python API exposes `array_audit.compare`,
-`array_audit_contracts.compare_subspace` and
-`array_audit_contracts.compare_balance`. See [usage](docs/usage.md) for
-variable selectors, region coordinates and structured receipt fields.
+The receipt identifies offending indices, their bounding box, absolute
+and relative errors, finite ULP distances and a canonical logical bit
+fingerprint independent of supported file formats and storage order.
 
-Exit codes: 0 pass, 1 regression or numerical rank/shape failure, 2 invalid
-input or execution error. Subspace input shape errors are invalid inputs.
+For the reanalysis example, the receipt contains the following fields
+(excerpt from the actual output, with a 0.01 K tolerance):
 
-## Numerical basis
+```json
+{
+  "passed": false,
+  "statistics": {
+    "elements": 3869000,
+    "tolerance_matches": 3868940,
+    "first_tolerance_mismatch": [20, 10, 20]
+  },
+  "diagnostics": {
+    "failed_elements": 60,
+    "failure_bounds_inclusive": {
+      "min": [20, 10, 20],
+      "max": [23, 12, 24]
+    }
+  }
+}
+```
 
-The pointwise mode uses outward-rounded intervals and exact rational
-fallback for ambiguous binary floating-point comparisons. Its bit fingerprint
-is canonical across storage order and format. The balance mode computes
-exact dyadic sums, including subnormals, integer extremes and cancellation.
 
-The subspace mode compresses both tall matrices through a common orthogonal
-factor and evaluates principal angles in the compressed space, including
-complex bases. It does not construct an ambient-dimensional projector. Its
-angles and rank estimates are floating-point quantities, not certified
-bounds. A user must choose the physically meaningful cluster, common row
-basis and tolerances.
+## Invariant subspace verification
 
-| Additional benchmark | Observed result |
-|---|---|
-| Public NCEP reanalysis, 3,869,000 packed values | NetCDF → NPY → HDF5/Zarr: identical logical bit fingerprint; 60 artificial defects located |
-| HDF5 field, 33,554,432 elements | Both methods detect 96 defects; peak process RSS 64.1 MiB streamed vs 693.5 MiB eager NumPy |
+A degenerate eigenspace is defined by its span, not by the arbitrary basis
+returned by a numerical eigensolver. Comparing eigenvectors one by one
+can therefore reject a physically equivalent solution.
 
-The HDF5 run is a single Linux CPU measurement: eager NumPy 0.62 s (counts
-only), Array Audit 1.56 s (fingerprints, certifies and localizes). Neither is
-a universal speed claim. See [benchmark methods](docs/benchmarks.md) and
-[pointwise numerical method](docs/numerical-method.md).
+For full-column-rank matrices $A,B\in\mathbb{C}^{N\times k}$, compare the
+orthogonal projectors onto their column spaces:
 
-## Scope
+$$ d(A,B)=\|P_A-P_B\|_2=\sin(\theta_{\max}). $$
 
-All inputs are local. Raw NetCDF values are not automatically CF-decoded;
-coordinate alignment, physical weights, units, generalized inner products and
-model validity remain the caller's responsibility. The balance of an
-unweighted sum is meaningful only if the stored values represent the
-intended additive quantity. An invariant subspace comparison does not imply
-a valid eigenvalue, convergence or physical solution.
+A joint tall-skinny QR compresses both matrices into a reduced system.
+Principal angles are evaluated there without constructing either
+$N\times N$ projector.
 
-## Reproducibility
+![Two analytic and two numerical eigenmodes, with their common normalized projector density plotted in three dimensions.](docs/subspace-modes.png)
+
+*64 × 64 finite-difference Dirichlet Laplacian: analytic sine eigenvectors
+and an independent sparse eigensolver basis. The individual modes differ;
+the invariant projector density is the same to numerical precision.*
 
 ```bash
-pip install '.[all]'
+array-audit subspace reference.npy candidate.npy --max-sin 1e-6
+```
+
+| Eigenproblem | Pointwise failures | Largest principal sine | Verdict |
+|---|---:|---:|---|
+| Same operator, independent solver | 8,192 / 8,192 | 3.02 × 10⁻¹⁴ | PASS |
+| Perturbed operator, potential 25x | 8,192 / 8,192 | 0.17827 | FAIL |
+
+Both solutions have eigenproblem residual below 3 × 10⁻¹¹. The dense SciPy
+principal-angle oracle agrees with the streamed result within 10⁻¹².
+The subspace angle and rank are numerical estimates, not certified bounds.
+
+## Conservation verification
+
+Many simulations store additive physical quantities such as cell mass.
+Small errors of the same sign can pass every local check while accumulating
+to an unacceptable total error. For equal-shape real arrays the balance test is
+
+$$ \left|\sum_i b_i-\sum_i a_i\right|\leq \tau_a+\tau_r\left|\sum_i a_i\right|. $$
+
+Array Audit accumulates the represented binary floating-point or integer
+values exactly, avoiding overflow and loss of precision through cancellation.
+
+![The pointwise errors remain below their threshold but the cumulative sum error exceeds the independent conservation budget.](docs/conservation-balance.png)
+
+*Exactly representable periodic cell-mass update, 4,096 cells. An injected
+coherent bias of 2⁻³⁰ per cell passes a local tolerance of 10⁻⁸, but the
+total drift of 2⁻¹⁸ exceeds a global budget of 10⁻⁷.*
+
+```bash
+array-audit balance mass_before.npy mass_after.zarr \
+  --candidate-dataset /mass --atol 1e-7
+```
+
+The exact sum, drift and threshold are returned as an integer significand
+and binary exponent, allowing lossless interpretation in other software.
+
+## Integration and reproducibility
+
+```python
+from pathlib import Path
+from array_audit import compare
+
+receipt = compare(
+    Path("reference.npy"), Path("candidate.npy"),
+    atol=1e-8, rtol=1e-6, chunk_elements=262144,
+)
+assert receipt["passed"]
+```
+
+Named pointwise comparisons, per-field tolerances and rectangular regions
+can be defined in a JSON policy:
+
+```bash
+array-audit suite policy.json > receipt.json
+```
+
+Exit codes: `0` pass, `1` regression, `2` invalid input or execution error.
+See [usage and receipt schema](docs/usage.md) for precise semantics, and
+[scientific contracts](docs/scientific-contracts.md) for algorithms,
+mathematical assumptions and references.
+
+### Measured storage performance
+
+On one Linux CPU run, a 33,554,432-element HDF5 comparison with 96 injected
+defects used 64.1 MiB peak process memory versus 693.5 MiB for eager NumPy.
+The eager baseline only counted errors (0.62 s); Array Audit also
+fingerprinted, certified and localized them (1.56 s). These timings are
+specific to the measured workload.
+
+### Reproduce
+
+```bash
+pip install '.[all,figures]'
 python -m unittest -v
 python examples/eigenmode_contract.py --out /tmp/array-audit-example
 ```
 
-See [contributing](CONTRIBUTING.md) and [citation](CITATION.cff).
+The [benchmark documentation](docs/benchmarks.md) includes the data source,
+figure-generating commands, exact workloads and independent numerical tests.
+
+## Scope and license
+
+Raw NetCDF comparisons do not infer CF scaling, units or coordinates.
+Subspace verification requires a common Euclidean row basis and explicitly
+selected cluster; it does not validate eigenvalues. The conservation test
+uses an unweighted sum, not an automatic physical integral. A passing audit
+is not a proof of model correctness or convergence.
+
+MIT licensed. For academic use, see [citation](CITATION.cff).

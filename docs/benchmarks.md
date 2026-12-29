@@ -90,20 +90,19 @@ The original file is not bundled or redistributed here. No affiliation or
 endorsement is implied.
 
 
-## Editorial eigenmode figure
+## Figures in the README
 
-The repository cover uses the analytic and independently computed sparse
-eigensolver modes from the 64 × 64 finite-difference experiment. The central
-surface is the diagonal density of their common orthogonal projector,
-normalized to its maximum; the side fields share a signed color scale.
-The graphic is reproducible with Matplotlib:
+The temperature image depicts the public NCEP reanalysis data described
+above after explicitly applying its 0.01 K packing scale. In the displayed
+time slice, an artificial 0.1 K error is inserted in a 3 × 5 rectangle.
+The subspace and balance figures use the outputs from the independent
+finite-difference and periodic cell-mass experiment.
 
 ```bash
 pip install '.[all,figures]'
 python examples/eigenmode_contract.py --out /tmp/array-audit-example
-python examples/plot_eigenmode_cover.py /tmp/array-audit-example docs/eigenmode-cover.png
+python examples/plot_scientific_figures.py --experiment /tmp/array-audit-example --netcdf /path/to/air_temperature.nc --out docs
 ```
 
-The cover uses Cormorant Garamond when installed; rendering on other systems
-may use the Matplotlib fallback font. Solver bases and the near-zero
-angle can vary with BLAS and SciPy versions.
+The largest principal sine and eigensolver basis can vary across BLAS
+and SciPy versions.
