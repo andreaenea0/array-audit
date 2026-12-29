@@ -52,3 +52,8 @@ jobs:
           ruff check .
           ruff format --check .
           python -m build
+      - name: Execute the notebook with the installed package
+        if: matrix.python == '3.12'
+        run: |
+          python -m pip install nbclient ipykernel
+          jupyter execute examples/tolerance_frontier.ipynb

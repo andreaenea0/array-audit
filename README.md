@@ -1,11 +1,15 @@
 # Array Audit
 
+[![CI](https://github.com/andreaenea0/array-audit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/andreaenea0/array-audit/actions/workflows/ci.yml)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/andreaenea0/array-audit/blob/main/examples/tolerance_frontier.ipynb)
+
 **Compare large simulation outputs once. Recheck any absolute and relative tolerances without the arrays.**
 
 [Quick start](#quick-start) · [Comparison methods](#comparison-methods) · [Python and CI](#python-and-ci) · [Numerical guarantees](docs/frontier.md) · [Benchmarks](docs/benchmarks.md)
 
-A precision change in a 3D heat calculation changed 6,818,081 values.
-Only **15 cells** determine which tolerance pairs pass across all 8,388,608 values.
+Two evaluations of the same heat equation at different precisions disagree
+at 6,818,081 grid points. Only **15 cells** determine which tolerance pairs
+pass across all 8,388,608 values in this run.
 Array Audit found those cells during the comparison and saved a 6.1 KiB JSON file.
 You can inspect the boundary, find the limiting cell and replay the decision offline.
 
@@ -15,6 +19,8 @@ You can inspect the boundary, find the limiting cell and replay the decision off
 
 Save `heat.html` and open it locally. Click the plot or type tolerances.
 The file contains the limiting values and coordinates. It makes no network requests.
+The [notebook](examples/tolerance_frontier.ipynb) walks through the two adjacent
+floating-point thresholds that flip the verdict after both arrays have been removed.
 
 ## Quick start
 
