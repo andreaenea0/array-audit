@@ -10,8 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
-from array_audit import compare, recheck
-from array_audit_demo import heat_fields
+from array_audit import compare, diff, recheck
+from array_audit.demo import changed_heat, heat_fields
 
 
 def run(root, repeat, queries):
@@ -30,6 +30,17 @@ def run(root, repeat, queries):
         for i in range(queries):
             recheck(saved, atol=kwargs["atol"], rtol=i * 1e-6 / queries)
         sweeps.append(time.perf_counter() - start)
+    changed = changed_heat(a, b, saved)
+    comparisons = []
+    for _ in range(repeat):
+        start = time.perf_counter()
+        for _ in range(queries):
+            change = diff(saved, changed)
+        comparisons.append(time.perf_counter() - start)
+    assert change["relation"] == "regressed"
+    if (replay := change["regression"]["replay"]) is not None:
+        assert recheck(saved, **replay)["passed"]
+        assert not recheck(changed, **replay)["passed"]
     # Validate independent re-scans on either side of the change in verdict.
     for rtol in (2e-7, 1e-6):
         result = recheck(saved, atol=kwargs["atol"], rtol=rtol)
@@ -48,6 +59,7 @@ def run(root, repeat, queries):
             "pointwise": statistics.median(scans),
             "frontier": statistics.median(builds),
             "sweep": statistics.median(sweeps),
+            "diff_batch": statistics.median(comparisons),
         },
     }
 

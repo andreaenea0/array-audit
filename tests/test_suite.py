@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from array_audit import compare, main
-from array_audit_suite import audit_suite, read_policy
+from array_audit.suite import audit_suite, read_policy
 
 
 class PolicyTests(unittest.TestCase):

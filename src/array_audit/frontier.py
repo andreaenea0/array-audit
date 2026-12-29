@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from array_audit_report import emit, report_options
+from .report import emit, report_options
 
 # Bound the opt-in state even for adversarial strictly concave error profiles.
 MAX_WITNESSES = 4096
@@ -172,6 +172,16 @@ def checked_points(receipt):
         raise ValueError(
             "expected a pointwise JSON receipt generated with --frontier"
         ) from exc
+
+
+def segments(points):
+    """Yield (start rtol, active line, witness) in increasing order of rtol."""
+    lines = list(reversed(points))
+    if not lines or lines[-1][0].x:
+        lines.append((_Point(0, 0, -1, 0, 0), None))
+    yield Fraction(0), *lines[0]
+    for (p, _), (q, witness) in zip(lines[:-1], lines[1:], strict=True):
+        yield Fraction(p.d - q.d, p.x - q.x), q, witness
 
 
 def _ceil_float(numerator, denominator):

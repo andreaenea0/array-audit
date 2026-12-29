@@ -16,7 +16,7 @@ from unittest.mock import patch
 import numpy as np
 
 from array_audit import compare, main, recheck
-from array_audit_view import render
+from array_audit.view import render
 
 
 def exact(v):
@@ -126,7 +126,7 @@ class FrontierTests(unittest.TestCase):
         self.assertEqual(recheck(r, rtol=3.0)["binding_witness"]["coordinate"], [0, 1])
         self.assertIsNone(recheck(r, atol=1.99)["minimum_rtol"])
         with (
-            patch("array_audit_frontier.MAX_WITNESSES", 1),
+            patch("array_audit.frontier.MAX_WITNESSES", 1),
             self.assertRaisesRegex(ValueError, "exceeds"),
         ):
             self.make(a, b, region=[[0, 1], [1, 7]])
@@ -224,7 +224,7 @@ class FrontierTests(unittest.TestCase):
                 batches.append([data, t, t])
                 expected.append([r["passed"], r["minimum_atol"], r["minimum_rtol"]])
         code = (
-            files("array_audit_view")
+            files("array_audit.view")
             .joinpath("frontier.js")
             .read_text(encoding="utf-8")
         )

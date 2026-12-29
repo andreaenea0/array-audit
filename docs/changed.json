@@ -1,0 +1,306 @@
+{
+  "atol": 1.5e-07,
+  "candidate": {
+    "dtype": "<f4",
+    "format": "ndarray",
+    "sha256": "55bd2f1e4bdde6a0202d20a9b65b68f610ec76751af54f71ff925f19fcdab2b0",
+    "sha256_scope": "logical_array_bits",
+    "shape": [
+      128,
+      256,
+      256
+    ]
+  },
+  "diagnostics": {
+    "c_order_failure_runs": 984,
+    "failed_elements": 7106,
+    "failure_bounds_inclusive": {
+      "max": [
+        125,
+        223,
+        223
+      ],
+      "min": [
+        78,
+        82,
+        82
+      ]
+    },
+    "first_failures": [
+      {
+        "candidate": 0.19431182742118835,
+        "coordinate": [
+          78,
+          189,
+          223
+        ],
+        "reference": 0.19431202113628387
+      },
+      {
+        "candidate": 0.19431182742118835,
+        "coordinate": [
+          78,
+          223,
+          189
+        ],
+        "reference": 0.19431202113628387
+      },
+      {
+        "candidate": 0.43975406885147095,
+        "coordinate": [
+          91,
+          169,
+          169
+        ],
+        "reference": 0.43975430727005005
+      },
+      {
+        "candidate": 0.3829192817211151,
+        "coordinate": [
+          91,
+          169,
+          185
+        ],
+        "reference": 0.3829195201396942
+      },
+      {
+        "candidate": 0.36629393696784973,
+        "coordinate": [
+          91,
+          169,
+          189
+        ],
+        "reference": 0.36629417538642883
+      },
+      {
+        "candidate": 0.3382634222507477,
+        "coordinate": [
+          91,
+          179,
+          189
+        ],
+        "reference": 0.3382636606693268
+      },
+      {
+        "candidate": 0.3829192817211151,
+        "coordinate": [
+          91,
+          185,
+          169
+        ],
+        "reference": 0.3829195201396942
+      },
+      {
+        "candidate": 0.36629393696784973,
+        "coordinate": [
+          91,
+          189,
+          169
+        ],
+        "reference": 0.36629417538642883
+      }
+    ],
+    "first_max_finite_ulp_coordinate": [
+      127,
+      127,
+      127
+    ],
+    "logical_bit_sha256": {
+      "candidate": "55bd2f1e4bdde6a0202d20a9b65b68f610ec76751af54f71ff925f19fcdab2b0",
+      "reference": "473e3b34211174dc9e66c3da5a134fa13c46263c507d7a147c9e7a9f1c2b8a8c"
+    },
+    "longest_c_order_failure_run": 79,
+    "longest_c_order_failure_run_start": [
+      121,
+      132,
+      94
+    ],
+    "max_finite_ulp_distance": 1482530995
+  },
+  "equal_nan": false,
+  "failure_samples": 8,
+  "floating_accumulator": {
+    "mantissa_bits_excluding_implicit_bit": 63,
+    "max_binary_exponent": 16384
+  },
+  "frontier": {
+    "sha256": "446aae40f7fb067c44af8a48faecb18c1c088db43beb555aa491963c0dc068ec",
+    "version": 1,
+    "witnesses": [
+      {
+        "candidate": -4.969175953425879e-22,
+        "coordinate": [
+          127,
+          255,
+          255
+        ],
+        "reference": 0.0
+      },
+      {
+        "candidate": 3.2953518233814648e-15,
+        "coordinate": [
+          102,
+          255,
+          255
+        ],
+        "reference": 6.466572952077935e-33
+      },
+      {
+        "candidate": 5.4475107116988466e-15,
+        "coordinate": [
+          127,
+          104,
+          255
+        ],
+        "reference": 1.0689823668838985e-32
+      },
+      {
+        "candidate": 5.681379049534601e-15,
+        "coordinate": [
+          127,
+          125,
+          255
+        ],
+        "reference": 1.1148751357079391e-32
+      },
+      {
+        "candidate": 5.6839667351884626e-15,
+        "coordinate": [
+          127,
+          127,
+          255
+        ],
+        "reference": 1.1153830227358913e-32
+      },
+      {
+        "candidate": -3.2409669614708037e-08,
+        "coordinate": [
+          102,
+          84,
+          255
+        ],
+        "reference": 4.540050606040992e-17
+      },
+      {
+        "candidate": -4.84131348343908e-08,
+        "coordinate": [
+          127,
+          73,
+          102
+        ],
+        "reference": 6.781867892120572e-17
+      },
+      {
+        "candidate": -6.288477294447148e-08,
+        "coordinate": [
+          54,
+          119,
+          255
+        ],
+        "reference": 8.809102285030831e-17
+      },
+      {
+        "candidate": -6.466083846135007e-08,
+        "coordinate": [
+          127,
+          119,
+          127
+        ],
+        "reference": 9.05789968444106e-17
+      },
+      {
+        "candidate": -6.501203131392685e-08,
+        "coordinate": [
+          63,
+          127,
+          255
+        ],
+        "reference": 9.107096416808774e-17
+      },
+      {
+        "candidate": -6.501576876871695e-08,
+        "coordinate": [
+          127,
+          127,
+          127
+        ],
+        "reference": 9.107620518444888e-17
+      },
+      {
+        "candidate": 0.018151506781578064,
+        "coordinate": [
+          59,
+          134,
+          253
+        ],
+        "reference": 0.018151644617319107
+      },
+      {
+        "candidate": 0.03637778013944626,
+        "coordinate": [
+          125,
+          136,
+          136
+        ],
+        "reference": 0.03637795150279999
+      },
+      {
+        "candidate": 0.10636523365974426,
+        "coordinate": [
+          121,
+          120,
+          147
+        ],
+        "reference": 0.10636545717716217
+      },
+      {
+        "candidate": 0.30475273728370667,
+        "coordinate": [
+          104,
+          169,
+          169
+        ],
+        "reference": 0.30475297570228577
+      }
+    ]
+  },
+  "numpy_version": "2.3.5",
+  "passed": false,
+  "reason": "compared",
+  "reference": {
+    "dtype": "<f4",
+    "sha256": "352851c0d343b88adcc4c6b46af84fe0533a840af150ed19d50058e30f372e3e",
+    "shape": [
+      128,
+      256,
+      256
+    ]
+  },
+  "rtol": 2e-07,
+  "schema_version": 2,
+  "statistics": {
+    "elements": 8388608,
+    "exact_matches": 1570527,
+    "finite_pairs": 8388608,
+    "first_exact_mismatch": [
+      1,
+      1,
+      1
+    ],
+    "first_tolerance_mismatch": [
+      78,
+      189,
+      223
+    ],
+    "max_absolute_error": 2.384185791015625e-07,
+    "max_absolute_error_overflow": false,
+    "max_reference_relative_error": null,
+    "nan_pairs": 0,
+    "nonfinite_mismatches": 0,
+    "relative_error_overflow": false,
+    "same_sign_inf_pairs": 0,
+    "tolerance_matches": 8381502,
+    "zero_reference_nonzero_candidate": 1
+  },
+  "tool_version": "0.6.0"
+}

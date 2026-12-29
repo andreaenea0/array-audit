@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from array_audit import audit_suite, compare_subspace, main
-from array_audit_subspace import subspace_metrics
+from array_audit.subspace import subspace_metrics
 from tests.test_contracts import Guarded
 
 

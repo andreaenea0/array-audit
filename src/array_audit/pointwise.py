@@ -1,34 +1,18 @@
-"""Reproducible, bounded-memory comparison of numeric arrays from local NPY, HDF5, Zarr and NetCDF stores."""
+"""Compare corresponding values in bounded C-order blocks."""
 
 from __future__ import annotations
 
-import argparse
 import math
-import sys
 from contextlib import ExitStack
 from fractions import Fraction
-from pathlib import Path
 
 import numpy as np
 
-from array_audit_contracts import compare_balance as compare_balance
-from array_audit_contracts import compare_subspace as compare_subspace
-from array_audit_diagnostics import Diagnostics
-from array_audit_frontier import Frontier
-from array_audit_frontier import recheck as recheck
-from array_audit_report import emit, report_options
-from array_audit_storage import (
-    Fingerprints,
-    _c_order_slices,
-    _open_source,
-)
-from array_audit_storage import fingerprint as fingerprint
-from array_audit_storage import open_array as open_array
-from array_audit_storage import snapshot_stamp as snapshot_stamp
-from array_audit_suite import audit_suite as audit_suite
-from array_audit_tolerance import certified_float_close
-
-VERSION = "0.5.0"
+from .diagnostics import Diagnostics
+from .frontier import Frontier
+from .storage import ArraySource, Fingerprints, _c_order_slices, _open_source
+from .tolerance import certified_float_close
+from .version import VERSION
 
 
 def _paired_chunks(a, b, limit):
@@ -86,23 +70,14 @@ def _validate_region(region, shape):
     return tuple(result)
 
 
-def _parse_region(value):
-    try:
-        return [[int(n) for n in pair.split(":")] for pair in value.split(",")]
-    except ValueError as exc:
-        raise argparse.ArgumentTypeError(
-            "region must be start:stop[,start:stop...]"
-        ) from exc
-
-
 def finite_float_or_none(x) -> float | None:
     val = float(x)
     return val if math.isfinite(val) else None
 
 
 def compare(
-    reference: Path,
-    candidate: Path,
+    reference: ArraySource,
+    candidate: ArraySource,
     *,
     atol: float = 0.0,
     rtol: float = 0.0,
@@ -116,7 +91,12 @@ def compare(
     frontier: bool = False,
     _fingerprints=None,
 ) -> dict:
-    """Compare aligned arrays. Mixed real floating dtypes require explicit opt-in."""
+    """Compare two paths or NumPy arrays, with the trusted reference first.
+
+    Set frontier=True to retain the constraints used by recheck and diff.
+    Regions use half-open bounds in source coordinates. Keep both inputs
+    unchanged during comparison. Mixed real floats require allow_mixed_float.
+    """
     if type(frontier) is not bool:
         raise ValueError("frontier must be a boolean")
     if type(allow_mixed_float) is not bool or type(equal_nan) is not bool:
@@ -330,100 +310,3 @@ def _compare_open(
     if frontier is not None:
         receipt["frontier"] = frontier.result(receipt, unravel)
     return receipt
-
-
-def main(argv=None):
-    argv = sys.argv[1:] if argv is None else list(argv)
-    if argv and argv[0] == "recheck":
-        from array_audit_frontier import recheck_main
-
-        return recheck_main(argv[1:])
-    if argv and argv[0] == "demo":
-        from array_audit_demo import demo_main
-
-        return demo_main(argv[1:])
-    if argv and argv[0] in ("subspace", "balance"):
-        from array_audit_contracts import contract_main
-
-        return contract_main(argv[0], argv[1:])
-    if argv and argv[0] == "suite":
-        from array_audit_suite import suite_main
-
-        return suite_main(argv[1:])
-    parser = argparse.ArgumentParser(
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""Other commands (use --help after the command)
-  demo       Reproduce hidden regressions on synthetic data
-  recheck    Query new tolerances using a saved frontier, without the arrays
-  balance    Compare exact sums or weighted integrals, optionally per slice
-  subspace   Measure principal angles between invariant spaces
-  suite      Run a JSON policy with any combination of checks
-
-Exit codes    0 pass    1 regression    2 invalid input or execution error""",
-    )
-    parser.add_argument("reference", type=Path)
-    parser.add_argument("candidate", type=Path)
-    parser.add_argument(
-        "--reference-dataset",
-        help="internal HDF5/Zarr dataset or NetCDF raw variable path",
-    )
-    parser.add_argument(
-        "--candidate-dataset",
-        help="internal HDF5/Zarr dataset or NetCDF raw variable path",
-    )
-    parser.add_argument("--version", action="version", version=VERSION)
-    parser.add_argument(
-        "--atol", type=float, default=0.0, help="absolute tolerance (default 0)"
-    )
-    parser.add_argument(
-        "--rtol", type=float, default=0.0, help="relative to the reference (default 0)"
-    )
-    parser.add_argument("--equal-nan", action="store_true")
-    parser.add_argument(
-        "--allow-mixed-float",
-        action="store_true",
-        help="allow different real floating dtypes, preserving stored values",
-    )
-    parser.add_argument(
-        "--region",
-        type=_parse_region,
-        help="compare a shared region, one start:stop per axis",
-    )
-    parser.add_argument(
-        "--failure-samples",
-        type=int,
-        default=8,
-        help="include at most 0–1000 failing coordinates and values",
-    )
-    parser.add_argument("--chunk-elements", type=int, default=262144)
-    parser.add_argument(
-        "--frontier",
-        action="store_true",
-        help="retain the exact tolerance frontier for offline rechecks",
-    )
-    report_options(parser, html=True)
-    args = parser.parse_args(argv)
-    try:
-        result = compare(
-            args.reference,
-            args.candidate,
-            atol=args.atol,
-            rtol=args.rtol,
-            equal_nan=args.equal_nan,
-            allow_mixed_float=args.allow_mixed_float,
-            frontier=args.frontier or args.format == "html",
-            chunk_elements=args.chunk_elements,
-            reference_dataset=args.reference_dataset,
-            candidate_dataset=args.candidate_dataset,
-            failure_samples=args.failure_samples,
-            region=args.region,
-        )
-        return emit(result, args)
-    except (ValueError, OSError, TypeError, OverflowError) as exc:
-        print(f"array-audit: {exc}", file=sys.stderr)
-        return 2
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

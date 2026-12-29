@@ -11,9 +11,9 @@ from unittest.mock import patch
 
 import numpy as np
 
-import array_audit_storage as storage
+import array_audit.storage as storage
 from array_audit import audit_suite, compare, main
-from array_audit_suite import read_policy
+from array_audit.suite import read_policy
 
 
 class WorkflowTests(unittest.TestCase):

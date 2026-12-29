@@ -5,7 +5,7 @@ from fractions import Fraction
 
 import numpy as np
 
-from array_audit_tolerance import certified_float_close
+from array_audit.tolerance import certified_float_close
 
 
 def oracle(a, b, atol, rtol):

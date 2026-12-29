@@ -9,8 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
-from array_audit_report import emit, report_options
-from array_audit_storage import Fingerprints, _open_source
+from .report import emit, report_options
+from .storage import ArraySource, Fingerprints, _open_source
 
 
 def _contract(
@@ -25,7 +25,7 @@ def _contract(
     weights_dataset=None,
     **policy,
 ):
-    from array_audit import VERSION
+    from .version import VERSION
 
     if weights_dataset is not None and weights is None:
         raise ValueError("weights_dataset requires weights")
@@ -48,11 +48,11 @@ def _contract(
         b = read("candidate", candidate, candidate_dataset)
         w = None if weights is None else read("weights", weights, weights_dataset)
         if mode == "subspace":
-            from array_audit_subspace import subspace_metrics
+            from .subspace import subspace_metrics
 
             metrics = subspace_metrics(a, b, weights=w, **policy)
         elif mode == "balance":
-            from array_audit_balance import balance_metrics
+            from .balance import balance_metrics
 
             metrics = balance_metrics(a, b, weights=w, **policy)
         else:
@@ -69,13 +69,13 @@ def _contract(
 
 
 def compare_subspace(
-    reference,
-    candidate,
+    reference: ArraySource,
+    candidate: ArraySource,
     *,
     max_sin,
     rank_rtol=1e-12,
     chunk_rows=4096,
-    weights=None,
+    weights: ArraySource | None = None,
     weights_dataset=None,
     reference_dataset=None,
     candidate_dataset=None,
@@ -98,13 +98,13 @@ def compare_subspace(
 
 
 def compare_balance(
-    reference,
-    candidate,
+    reference: ArraySource,
+    candidate: ArraySource,
     *,
     atol=0.0,
     rtol=0.0,
     chunk_elements=262144,
-    weights=None,
+    weights: ArraySource | None = None,
     weights_dataset=None,
     per_slice=None,
     reference_dataset=None,

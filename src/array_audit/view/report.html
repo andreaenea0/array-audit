@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Tolerance frontier · Array Audit</title>
+<style>
+:root {
+  color-scheme:light dark;
+  --paper:#fff; --ink:#191f2e; --dim:#515e70; --rule:#ccd3dc;
+  --blue:#214983; --red:#b3381d; --good:#186245; --fine:#e5e9ef;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme:dark) {
+  :root {
+    --paper:#0d1117; --ink:#e7ecf2; --dim:#b7c3d4; --rule:#495363;
+    --blue:#84b4fa; --red:#ff9366; --good:#8bd1b3; --fine:#272f3a;
+  }
+}
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body { margin:0; color:var(--ink); background:var(--paper); font:16px/1.5 system-ui,sans-serif }
+main { width:min(1130px,93%); margin:3vh auto }
+header, .row, nav { display:flex; align-items:center; justify-content:space-between; gap:1rem }
+header { border-bottom:1px solid var(--ink); padding-bottom:.8rem; color:var(--dim); font-size:.88rem }
+header strong { color:var(--ink); letter-spacing:.13em; text-transform:uppercase; font-size:.8rem }
+h1,h2 { font:normal 2.85rem/1.12 Georgia,serif; margin:1.55rem 0 .45rem; letter-spacing:-.025em }
+h2 { font-size:1.55rem; margin:0 }
+p { margin:.4rem 0 }
+section { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(345px,1fr); gap:4.5%; margin:1.9rem 0 }
+article,aside { min-width:0 }
+nav { flex-wrap:wrap; justify-content:flex-start; margin:.9rem 0 1.4rem; gap:.3rem 1.2rem }
+label { flex:1; min-width:0; color:var(--dim); font-size:.9rem }
+input,button { font:inherit; border:0; color:var(--ink); background:transparent; border-radius:0 }
+input {
+  display:block; width:100%; margin-top:.4rem; border:1px solid var(--rule);
+  padding:.55rem .65rem; font:1rem/1.5 var(--mono); appearance:textfield
+}
+input::-webkit-inner-spin-button { appearance:none }
+button,summary { cursor:pointer; padding:0; font-size:.9rem; color:var(--blue) }
+button { text-decoration:underline; text-underline-offset:.25em; text-decoration-color:var(--rule) }
+button:hover { text-decoration-color:currentColor }
+:focus-visible { outline:2px solid var(--blue); outline-offset:3px }
+svg { display:block; width:100%; cursor:crosshair; font-size:16px; fill:var(--dim) }
+.grid { stroke:var(--fine); fill:none }
+.curve { stroke:var(--blue); fill:none; stroke-width:2.8; stroke-linejoin:round }
+.run1 { stroke:var(--red); stroke-dasharray:8 4 }
+.hatch { stroke:var(--red); stroke-width:1.6; opacity:.65 }
+#marker path { stroke:var(--ink); fill:none; stroke-dasharray:4 4 }
+#marker circle { fill:var(--ink); stroke:var(--paper); stroke-width:2.5 }
+#status { min-height:1.5em; margin:1.2rem 0 0; font-weight:550 }
+#offscreen,.fail { color:var(--red) }
+.pass { color:var(--good) }
+small,footer,details,#intro { color:var(--dim) }
+small,footer,details { font-size:.88rem }
+.result { border-top:2px solid var(--blue); padding-top:.7rem; margin-bottom:1.5rem }
+.result + .result { border-color:var(--red); border-top-style:dashed; margin-bottom:0 }
+.result h2 { color:var(--blue) }
+.result + .result h2 { color:var(--red) }
+.result strong { font:600 1rem var(--mono) }
+dl { margin:.8rem 0 0 }
+dt { color:var(--dim); font-size:.86rem }
+dd { font:.95rem/1.45 var(--mono); margin:.1rem 0 .55rem; overflow-wrap:anywhere }
+.pair { display:flex; align-items:baseline; gap:.7rem; justify-content:space-between }
+.pair dd { margin:0 }
+details { border-top:1px solid var(--rule); padding-top:1rem; margin-top:1rem }
+details dd { font-size:.82rem }
+footer { margin:1rem 0 }
+@media (max-width:920px) {
+  section { display:block }
+  aside { margin-top:1.6rem; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:1.4rem }
+  .result { margin-bottom:0 }
+  main { margin:1.1rem auto }
+}
+@media (max-width:630px) {
+  h1 { font-size:2.1rem; margin-top:1.1rem }
+  section { margin:1.1rem 0 }
+  header { font-size:.8rem }
+  header strong { letter-spacing:.08em }
+  article .row { display:block }
+  label { display:block; margin-top:.65rem }
+  svg { font-size:19px }
+  nav { gap:.6rem 1rem }
+}
+@media print {
+  :root { color-scheme:light }
+  button { display:none }
+  section { break-inside:avoid }
+}
+</style>
+</head>
+<body>
+<main>
+<header><strong>Array Audit</strong><span><span id="shape"></span> &nbsp;·&nbsp; <span id="count"></span> values</span></header>
+<h1 id="title">Tolerance frontier</h1>
+<p id="intro"></p>
+<noscript>Enable JavaScript to evaluate tolerances in this offline report.</noscript>
+<section>
+<article>
+<div class="row">
+<label>Absolute tolerance<input id="atol" type="number" step="any" min="0"></label>
+<label>Relative tolerance<input id="rtol" type="number" step="any" min="0"></label>
+</div>
+<nav aria-label="Saved tolerances">
+<button type="button" id="reset">Original policy</button>
+<button type="button" id="regression" hidden>Show regression</button>
+<button type="button" id="improvement" hidden>Show improvement</button>
+</nav>
+@@CHART@@
+<div aria-live="polite">
+<p id="status"></p>
+<small id="offscreen"></small>
+</div>
+<small id="hint"></small>
+</article>
+<aside aria-label="Decisions at the selected tolerances">
+<div id="first" class="result">
+<div class="row"><h2 id="name">Finite pairs</h2><strong id="decision"></strong></div>
+<dl>
+<dt>Minimum atol at this rtol</dt><dd id="minimum-a"></dd>
+<dt>Minimum rtol at this atol</dt><dd id="minimum-r"></dd>
+<dt>Limiting finite cell</dt><dd id="coordinate"></dd>
+<div class="pair"><dt>Reference</dt><dd id="pair-a"></dd></div>
+<div class="pair"><dt>Candidate</dt><dd id="pair-b"></dd></div>
+</dl>
+</div>
+</aside>
+</section>
+<details><summary>Evidence and source fingerprints</summary>
+<dl id="hashes"></dl>
+</details>
+<footer>The plot rounds coordinates for display. Verdicts use exact integer arithmetic on the stored values and binary64 tolerances. Choose a tolerance budget independently of these results. All calculations run locally.</footer>
+</main>
+<script>
+@@SCRIPT@@
+mount(@@DATA@@);
+</script>
+</body>
+</html>

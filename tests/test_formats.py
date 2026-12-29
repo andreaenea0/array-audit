@@ -10,7 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
-from array_audit import _c_order_slices, compare
+from array_audit import compare
+from array_audit.storage import _c_order_slices
 
 try:
     import h5py

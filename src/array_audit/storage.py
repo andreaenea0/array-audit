@@ -9,6 +9,39 @@ from pathlib import Path
 
 import numpy as np
 
+from .diagnostics import LogicalHash
+
+ArraySource = str | os.PathLike | np.ndarray
+
+
+def _memory_source(array, dataset, allow_complex):
+    """Borrow a plain array. Hash logical values alone, never its backing store."""
+    if type(array) not in (np.ndarray, np.memmap):
+        raise ValueError("use a plain ndarray or memmap, resolve masks and units first")
+    if dataset is not None:
+        raise ValueError("ndarray inputs do not take a dataset selector")
+    if not _supported_dtype(array.dtype, allow_complex):
+        raise ValueError(f"unsupported ndarray dtype {array.dtype}")
+    view = np.asarray(array).view()
+    view.flags.writeable = False
+    digest = LogicalHash(view.dtype, view.shape)
+    with np.nditer(
+        view,
+        flags=["external_loop", "buffered", "zerosize_ok"],
+        op_flags=["readonly"],
+        order="C",
+        buffersize=65536,
+    ) as blocks:
+        for block in blocks:
+            digest.update(block)
+    return view, {
+        "format": "ndarray",
+        "shape": list(view.shape),
+        "dtype": view.dtype.str,
+        "sha256_scope": "logical_array_bits",
+        "sha256": digest.hexdigest(),
+    }
+
 
 def fingerprint(path: Path) -> tuple[str, tuple[int, ...]]:
     """Digest file content once and detect obvious concurrent modifications."""
@@ -158,6 +191,8 @@ class Fingerprints:
 
 
 def _open_source(stack, path, dataset, *, allow_complex=False, fingerprints=None):
+    if isinstance(path, np.ndarray):
+        return _memory_source(path, dataset, allow_complex)
     path = Path(path)
     if fingerprints is None:
         fingerprints = Fingerprints()

@@ -11,7 +11,7 @@ from unittest.mock import patch
 import numpy as np
 
 from array_audit import compare_balance
-from array_audit_balance import balance_metrics
+from array_audit.balance import balance_metrics
 from tests.test_contracts import Guarded, decode
 
 
@@ -189,7 +189,7 @@ class WeightedStorageTests(unittest.TestCase):
                 return result
 
             with (
-                patch("array_audit_balance.balance_metrics", side_effect=change),
+                patch("array_audit.balance.balance_metrics", side_effect=change),
                 self.assertRaisesRegex(ValueError, "changed"),
             ):
                 compare_balance(field, field, weights=weight)

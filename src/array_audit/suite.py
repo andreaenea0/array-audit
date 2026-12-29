@@ -11,8 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
-from array_audit_report import emit, report_options
-from array_audit_storage import Fingerprints
+from .report import emit, report_options
+from .storage import Fingerprints
 
 _FIELDS = {
     "pointwise": (

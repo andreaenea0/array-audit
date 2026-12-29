@@ -10,9 +10,9 @@ from pathlib import Path
 import numpy as np
 
 from array_audit import compare, main
-from array_audit_balance import balance_metrics
-from array_audit_contracts import compare_balance, compare_subspace
-from array_audit_subspace import subspace_metrics
+from array_audit.balance import balance_metrics
+from array_audit.contracts import compare_balance, compare_subspace
+from array_audit.subspace import subspace_metrics
 
 
 def decode(v):

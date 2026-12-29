@@ -10,8 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
-from array_audit_report import summary
-from array_audit_suite import audit_suite
+from .report import summary
+from .suite import audit_suite
 
 
 def heat_fields(root, shape):
@@ -100,26 +100,51 @@ def _run(root):
     return 0
 
 
+def changed_heat(a, b, receipt):
+    """Move one binding binary32 value three representable steps away from a."""
+    from .frontier import recheck
+    from .pointwise import compare
+
+    witness = recheck(receipt, rtol=3e-7)["binding_witness"]
+    if witness is None:
+        raise ValueError("the heat experiment produced no active constraint")
+    index = tuple(witness["coordinate"])
+    # Copy-on-write preserves the original candidate and touches only one page.
+    changed = np.load(b, mmap_mode="c")
+    direction = np.float32(
+        -np.inf if witness["candidate"] < witness["reference"] else np.inf
+    )
+    for _ in range(3):
+        changed[index] = np.nextafter(changed[index], direction)
+    return compare(
+        a, changed, frontier=True, atol=receipt["atol"], rtol=receipt["rtol"]
+    )
+
+
 def heat_example(root):
     """Build the complete interactive example from local synthetic data."""
-    from array_audit import compare, recheck
-    from array_audit_view import render
+    from .dominance import diff
+    from .frontier import recheck
+    from .pointwise import compare
+    from .view import render
 
     a, b = heat_fields(root, (128, 256, 256))
     receipt = compare(a, b, frontier=True, atol=1.5e-7, rtol=2e-7)
-    (root / "heat.json").write_text(
-        json.dumps(receipt, sort_keys=True, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
-    (root / "heat.html").write_text(render(receipt) + "\n", encoding="utf-8")
+    changed = changed_heat(a, b, receipt)
+    for name, result in (("heat", receipt), ("changed", changed)):
+        (root / f"{name}.json").write_text(
+            json.dumps(result, sort_keys=True, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+    (root / "heat.html").write_text(render(receipt, changed) + "\n", encoding="utf-8")
     count = receipt["statistics"]["elements"]
     size = len(receipt["frontier"]["witnesses"])
     print(f"{count:,} pairs, {size} frontier witnesses")
     for rtol in (2e-7, 1e-6):
         print(summary(recheck(receipt, atol=1.5e-7, rtol=rtol)))
-    print(
-        f"Open {root / 'heat.html'} locally or query {root / 'heat.json'} with recheck."
-    )
+    print("\nMove one candidate value three steps farther from the reference.")
+    print(summary(diff(receipt, changed)))
+    print(f"Open {root / 'heat.html'} locally to explore both runs.")
     return 0
 
 

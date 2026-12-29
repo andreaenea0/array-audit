@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "array-audit"
-version = "0.5.0"
-description = "Streaming array regression with reusable tolerance frontiers, exact integrals and subspace angles"
+version = "0.6.0"
+description = "Compare numerical runs across all tolerances, check exact integrals and measure subspace angles"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -22,11 +22,16 @@ classifiers = [
 hdf5 = ["h5py>=3.10,<4"]
 zarr = ["zarr>=3.0,<4"]
 netcdf = ["scipy>=1.11,<2", "h5py>=3.10,<4"]
-figures = ["matplotlib>=3.8,<4", "scipy>=1.11,<2"]
+figures = [
+    "contourpy>=1.1,<2",
+    "matplotlib>=3.8,<4",
+    "scipy>=1.11,<2",
+    "scour>=0.38.2,<1",
+]
 all = ["h5py>=3.10,<4", "zarr>=3.0,<4", "scipy>=1.11,<2"]
 
 [project.scripts]
-array-audit = "array_audit:main"
+array-audit = "array_audit.cli:main"
 
 [project.urls]
 Repository = "https://github.com/andreaenea0/array-audit"
@@ -36,23 +41,10 @@ Changelog = "https://github.com/andreaenea0/array-audit/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-packages = ["array_audit_view"]
-py-modules = [
-    "array_audit",
-    "array_audit_balance",
-    "array_audit_contracts",
-    "array_audit_demo",
-    "array_audit_diagnostics",
-    "array_audit_frontier",
-    "array_audit_report",
-    "array_audit_storage",
-    "array_audit_subspace",
-    "array_audit_suite",
-    "array_audit_tolerance",
-]
+packages = ["array_audit", "array_audit.view"]
 
 [tool.setuptools.package-data]
-array_audit_view = ["*.html", "*.js"]
+"array_audit.view" = ["*.html", "*.js"]
 
 [tool.ruff]
 target-version = "py310"

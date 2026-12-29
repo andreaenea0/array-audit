@@ -7,6 +7,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from decimal import Decimal, localcontext
+from fractions import Fraction
 
 
 def _display(value):
@@ -17,7 +18,32 @@ def _display(value):
         return str(number.normalize()).lower()
 
 
+def _ratio(value):
+    """Keep long regression witnesses readable even for subnormals."""
+    if len(value) <= 8:
+        return value
+    ratio = Fraction(value)
+    with localcontext() as ctx:
+        ctx.prec = 7
+        return str(
+            (Decimal(ratio.numerator) / Decimal(ratio.denominator)).normalize()
+        ).lower()
+
+
 def _describe(r):
+    if r.get("mode") == "diff":
+        change = r["regression"] or r["improvement"]
+        if change is None:
+            return "equal tolerance frontiers"
+        detail = (
+            f"{r['relation']}, maximum {'loss' if r['regression'] else 'gain'} "
+            f"{_ratio(change['gap'])} in atol at rtol {_ratio(change['rtol'])}, "
+            f"cell {change['binding_witness']['coordinate']}"
+        )
+        replay = change["replay"]
+        if replay:
+            detail += f", replay --atol {replay['atol']} --rtol {replay['rtol']}"
+        return detail
     if "slices" in r:
         if r["passed"]:
             return f"{r['slices']}/{r['slices']} slices within budget"
@@ -122,8 +148,8 @@ def report_options(parser, *, html=False):
 
 def emit(result, args):
     if args.format == "html":
-        from array_audit_frontier import recheck
-        from array_audit_view import render
+        from .frontier import recheck
+        from .view import render
 
         if result["reason"] != "compared":
             if args.summary:

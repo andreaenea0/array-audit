@@ -1,4 +1,4 @@
-"""Generate the README figures from reproducible numerical experiment inputs."""
+"""Plot the NCEP storage round trip and periodic conservation experiment."""
 
 import argparse
 from pathlib import Path
@@ -32,9 +32,6 @@ BLUE = "#236f94"
 ORANGE = "#bd5e32"
 FIELD = LinearSegmentedColormap.from_list(
     "thermal", ["#143d59", "#397c99", "#99bdb5", "#e7dcb6", "#dba659", "#a24a32"]
-)
-SIGNED = LinearSegmentedColormap.from_list(
-    "signed", ["#18577d", "#73a9c2", "#f7f6f1", "#e1a47d", "#a7432e"]
 )
 
 
@@ -88,78 +85,6 @@ def pointwise(nc, out):
     plt.close(fig)
 
 
-def subspaces(root, out):
-    a = np.load(root / "reference.npy")
-    b = np.load(root / "equivalent.npy")
-    n = int(round(np.sqrt(a.shape[0])))
-    assert a.shape == b.shape == (n * n, 2)
-    a = a.reshape(n, n, 2)
-    b = b.reshape(n, n, 2)
-    maximum = max(np.abs(a).max(), np.abs(b).max())
-    fig = plt.figure(figsize=(11.5, 4.45), layout="constrained")
-    gs = fig.add_gridspec(2, 3, width_ratios=(1, 1, 1.35))
-    axes = [fig.add_subplot(gs[j, i]) for j in range(2) for i in range(2)]
-    for ax, data, title in zip(
-        axes,
-        (a[:, :, 0], b[:, :, 0], a[:, :, 1], b[:, :, 1]),
-        ("Analytic mode 1", "Numerical mode 1", "Analytic mode 2", "Numerical mode 2"),
-        strict=True,
-    ):
-        ax.imshow(
-            data,
-            origin="lower",
-            extent=[0, 1, 0, 1],
-            cmap=SIGNED,
-            vmin=-maximum,
-            vmax=maximum,
-            interpolation="bilinear",
-        )
-        ax.contour(
-            np.linspace(0, 1, n),
-            np.linspace(0, 1, n),
-            data,
-            levels=[0],
-            colors=["#273a42"],
-            linewidths=0.65,
-        )
-        ax.set_title(title, fontsize=10, pad=5)
-        ax.set_xticks([0, 1])
-        ax.set_yticks([0, 1])
-        ax.tick_params(length=2, labelsize=9)
-    d = (a * a).sum(axis=2)
-    np.testing.assert_allclose(d, (b * b).sum(axis=2), atol=5e-14)
-    ax = fig.add_subplot(gs[:, 2], projection="3d")
-    x = np.arange(1, n + 1) / (n + 1)
-    X, Y = np.meshgrid(x, x)
-    ax.plot_surface(
-        X,
-        Y,
-        d / d.max(),
-        cmap=FIELD,
-        linewidth=0,
-        antialiased=True,
-        rstride=1,
-        cstride=1,
-    )
-    ax.contour(
-        X, Y, d / d.max(), levels=7, zdir="z", offset=-0.1, cmap=FIELD, linewidths=0.6
-    )
-    ax.set_title("Common projector density", pad=6)
-    ax.set_xlabel("x")
-    ax.set_ylabel("y")
-    ax.set_zlabel(r"$\rho/\rho_{\max}$")
-    ax.set_xticks([0, 0.5, 1])
-    ax.set_yticks([0, 0.5, 1])
-    ax.set_zticks([0, 0.5, 1])
-    ax.set_box_aspect((1, 1, 0.65))
-    ax.view_init(elev=27, azim=-128)
-    ax.xaxis.pane.fill = False
-    ax.yaxis.pane.fill = False
-    ax.zaxis.pane.fill = False
-    fig.savefig(out, dpi=180)
-    plt.close(fig)
-
-
 def balance(root, out):
     reference = np.load(root / "mass_after.npy")
     candidate = np.load(root / "mass_biased.npy")
@@ -201,5 +126,4 @@ if __name__ == "__main__":
     args = p.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
     pointwise(args.netcdf, args.out / "pointwise-field.png")
-    subspaces(args.experiment, args.out / "subspace-modes.png")
     balance(args.experiment, args.out / "conservation-balance.png")

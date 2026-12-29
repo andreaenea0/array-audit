@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from array_audit import compare
-from array_audit_diagnostics import LogicalHash, ulp_distance
+from array_audit.diagnostics import LogicalHash, ulp_distance
 
 
 class DiagnosticTests(unittest.TestCase):

@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from array_audit import compare
-from array_audit_demo import heat_fields
+from array_audit.demo import heat_fields
 
 
 def run(shape, root, chunk_elements):

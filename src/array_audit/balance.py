@@ -7,7 +7,7 @@ from fractions import Fraction
 
 import numpy as np
 
-from array_audit_storage import _c_order_slices
+from .storage import _c_order_slices
 
 _LIMIT = 1 << 20
 _SCALE = 1074

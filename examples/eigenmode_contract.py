@@ -9,8 +9,7 @@ from scipy.linalg import subspace_angles
 from scipy.sparse import diags, eye, kron
 from scipy.sparse.linalg import eigsh
 
-from array_audit import compare
-from array_audit_contracts import compare_balance, compare_subspace
+from array_audit import compare, compare_balance, compare_subspace
 
 
 def run(root, n):
