@@ -34,6 +34,17 @@ distinct mathematical tests to address these cases.
 Supported local formats: **NumPy, HDF5, Zarr and raw NetCDF**. The engine
 reads bounded blocks rather than materializing the full dataset.
 
+### How it works
+
+<p align="center">
+  <img src="docs/workflow.svg" width="100%" alt="Array Audit reads blocks from two datasets, updates the selected numerical comparison state and produces a JSON receipt bound to the input fingerprints.">
+</p>
+
+The comparison state depends on the selected test. Input fingerprints bind
+the original containers; the data are not combined into a single full-size
+in-memory array.
+
+
 ## Installation
 
 ```bash
@@ -44,6 +55,14 @@ Python 3.10+ and NumPy are required. The `all` extra adds optional storage
 dependencies. No PyPI release is currently published.
 
 ## Comparison methods
+
+<p align="center">
+  <img src="docs/contracts.svg" width="100%" alt="Three separate comparison contracts: pointwise tolerance and failure coordinates, invariant subspace angles, and exact conservation drift.">
+</p>
+
+Choose the contract according to what must remain invariant. Each test
+can be used independently; the examples below demonstrate why their
+verdicts need not agree.
 
 ### Pointwise verification
 

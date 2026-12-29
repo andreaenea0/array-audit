@@ -1,0 +1,82 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{arrows.meta,calc,positioning}
+\ifdefined\pdfmapfile\pdfmapfile{+cm.map}\pdfmapfile{+cmextra.map}\pdfmapfile{+symbols.map}\fi
+\definecolor{ink}{HTML}{22333B}
+\definecolor{accent}{HTML}{256E8B}
+\definecolor{warm}{HTML}{B65D35}
+\definecolor{linegray}{HTML}{B5C0C5}
+\begin{document}
+\begin{tikzpicture}[
+  font=\sffamily\small,text=ink,
+  arrow/.style={-{Latex[length=2.2mm]},draw=accent,line width=.8pt},
+  head/.style={font=\sffamily\bfseries\small,anchor=west},
+  label/.style={font=\sffamily\footnotesize,align=center},
+  result/.style={font=\sffamily\small,align=center},
+]
+\fill[white] (-.15,-.24) rectangle (15.55,6.53);
+\node[head] at (.20,6.22) {Comparison};
+\node[head] at (4.60,6.22) {Numerical operation};
+\node[head] at (11.53,6.22) {Measured output};
+\draw[linegray,line width=.6pt] (.20,5.98)--(15.25,5.98);
+% 1. Pointwise contract. Values mapped to a sparse failure mask.
+\node[head] at (.20,5.38) {Values};
+\node[anchor=west,font=\sffamily\footnotesize] at (.20,4.98) {Same index space};
+\foreach \x in {2.80,3.70}{
+  \foreach \i in {0,...,2}{\foreach \j in {0,...,2}{
+    \pgfmathtruncatemacro{\shade}{10+7*mod(2*\i+\j,4)}
+    \fill[accent!\shade] (\x+.24*\i,4.81+.24*\j) rectangle ++(.21,.21);
+  }}
+}
+\draw[warm,line width=1.1pt] (3.94,5.05) rectangle ++(.21,.21);
+\draw[arrow] (4.58,5.18)--(4.96,5.18);
+\node at (7.62,5.23) {$|b_i-a_i|\leq\tau_a+\tau_r|a_i|$};
+\node[label] at (7.62,4.78) {Interval filter; exact fallback};
+\draw[arrow] (10.25,5.18)--(10.85,5.18);
+\foreach \i in {0,...,2}{\foreach \j in {0,...,2}{
+  \fill[accent!11] (11.10+.23*\i,4.80+.23*\j) rectangle ++(.20,.20);
+}}
+\fill[warm] (11.33,5.03) rectangle ++(.20,.20);
+\node[result,anchor=west] at (12.07,5.27) {Failure mask};
+\node[label,anchor=west] at (12.07,4.86) {Indices, error bounds};
+\draw[linegray,line width=.43pt] (.20,4.35)--(15.25,4.35);
+% 2. Basis invariance. Two bases in the same vector space.
+\node[head] at (.20,3.76) {Subspaces};
+\node[anchor=west,font=\sffamily\footnotesize] at (.20,3.36) {Basis rotations};
+\begin{scope}[shift={(3.48,3.39)}]
+ \fill[accent!8] (-.71,-.40)--(.43,-.40)--(.79,.42)--(-.35,.42)--cycle;
+ \draw[accent!55,line width=.5pt] (-.71,-.40)--(.43,-.40)--(.79,.42)--(-.35,.42)--cycle;
+ \draw[-{Latex[length=1.7mm]},accent,line width=.8pt] (0,0)--(.55,0);
+ \draw[-{Latex[length=1.7mm]},accent,line width=.8pt] (0,0)--(.15,.43);
+ \draw[-{Latex[length=1.7mm]},warm,line width=.8pt] (0,0)--(.38,.31);
+ \draw[-{Latex[length=1.7mm]},warm,line width=.8pt] (0,0)--(-.34,.29);
+\end{scope}
+\draw[arrow] (4.58,3.52)--(4.96,3.52);
+\node at (7.62,3.60) {$[A\ B]=QR\quad\longrightarrow\quad\sin\theta_{\max}$};
+\node[label] at (7.62,3.13) {Joint tall-skinny QR; reduced SVD};
+\draw[arrow] (10.25,3.52)--(10.85,3.52);
+\node at (11.43,3.50) {$\theta_{\max}$};
+\node[result,anchor=west] at (12.07,3.61) {Principal angles};
+\node[label,anchor=west] at (12.07,3.18) {Rank and projector distance};
+\draw[linegray,line width=.43pt] (.20,2.72)--(15.25,2.72);
+% 3. Balance. The sum is exact, not an ordinary floating reduction.
+\node[head] at (.20,2.14) {Balance};
+\node[anchor=west,font=\sffamily\footnotesize] at (.20,1.74) {Conserved sum};
+\begin{scope}[shift={(2.83,1.79)}]
+  \draw[linegray] (0,0)--(1.46,0);
+  \foreach \x/\h in {0.06/.46,.36/.29,.66/-.29,.96/.16,1.26/-.20}{
+    \pgfmathsetmacro{\bottom}{min(0,\h)}\pgfmathsetmacro{\height}{abs(\h)}
+    \fill[accent!60] (\x,\bottom) rectangle ++(.20,\height);
+  }
+\end{scope}
+\draw[arrow] (4.58,1.88)--(4.96,1.88);
+\node at (7.62,1.98) {$\Delta=\sum_i b_i-\sum_i a_i$};
+\node[label] at (7.62,1.50) {Exact dyadic accumulation};
+\draw[arrow] (10.25,1.88)--(10.85,1.88);
+\node at (11.43,1.88) {$|\Delta|$};
+\node[result,anchor=west] at (12.07,1.98) {Conservation drift};
+\node[label,anchor=west] at (12.07,1.53) {Exact value and budget};
+\draw[linegray,line width=.6pt] (.20,1.04)--(15.25,1.04);
+\node[font=\sffamily\footnotesize,anchor=west] at (.20,.60) {Each row is a separate contract; select the test appropriate to the numerical quantity.};
+\end{tikzpicture}
+\end{document}

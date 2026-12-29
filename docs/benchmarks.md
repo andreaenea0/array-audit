@@ -106,3 +106,13 @@ python examples/plot_scientific_figures.py --experiment /tmp/array-audit-example
 
 The largest principal sine and eigensolver basis can vary across BLAS
 and SciPy versions.
+
+
+## Workflow diagrams
+
+The two vector schematics are authored in TikZ:
+[`workflow.tex`](workflow.tex) and [`contracts.tex`](contracts.tex).
+Build with a TeX distribution containing TikZ and AMS math, then use
+`pdftocairo -svg` to convert the resulting PDFs. The repository SVGs
+retain the original view boxes and a 1600 px intrinsic width for
+full-width rendering in the README.
