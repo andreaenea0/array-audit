@@ -7,6 +7,17 @@ tolerance, even when the data are too large to load into memory. It is
 designed for regression testing of scientific software, solver changes,
 hardware ports and conversions between storage formats.
 
+## Contents
+
+1. [Overview and inputs/outputs](#overview)
+2. [Installation](#installation)
+3. [Comparison methods](#comparison-methods): [pointwise](#pointwise-verification), [invariant subspace](#invariant-subspace-verification), [conservation](#conservation-verification)
+4. [Usage and integration](#usage-and-integration)
+5. [Benchmarks and reproducibility](#benchmarks-and-reproducibility)
+6. [Scope and license](#scope-and-license)
+
+## Overview
+
 An elementwise test alone is not always the appropriate criterion: equivalent
 eigenvectors may look different, and individually acceptable errors may
 accumulate into a violation of conservation. Array Audit implements three
@@ -32,7 +43,9 @@ pip install 'array-audit[all] @ git+https://github.com/andreaenea0/array-audit.g
 Python 3.10+ and NumPy are required. The `all` extra adds optional storage
 dependencies. No PyPI release is currently published.
 
-## Pointwise verification
+## Comparison methods
+
+### Pointwise verification
 
 Find the entries of a numerical field that violate a prescribed error
 tolerance. For reference values $a_i$ and candidate values $b_i$, the test is:
@@ -80,7 +93,7 @@ For the reanalysis example, the receipt contains the following fields
 ```
 
 
-## Invariant subspace verification
+### Invariant subspace verification
 
 A degenerate eigenspace is defined by its span, not by the arbitrary basis
 returned by a numerical eigensolver. Comparing eigenvectors one by one
@@ -114,7 +127,7 @@ Both solutions have eigenproblem residual below 3 × 10⁻¹¹. The dense SciPy
 principal-angle oracle agrees with the streamed result within 10⁻¹².
 The subspace angle and rank are numerical estimates, not certified bounds.
 
-## Conservation verification
+### Conservation verification
 
 Many simulations store additive physical quantities such as cell mass.
 Small errors of the same sign can pass every local check while accumulating
@@ -139,7 +152,7 @@ array-audit balance mass_before.npy mass_after.zarr \
 The exact sum, drift and threshold are returned as an integer significand
 and binary exponent, allowing lossless interpretation in other software.
 
-## Integration and reproducibility
+## Usage and integration
 
 ```python
 from pathlib import Path
@@ -163,6 +176,8 @@ Exit codes: `0` pass, `1` regression, `2` invalid input or execution error.
 See [usage and receipt schema](docs/usage.md) for precise semantics, and
 [scientific contracts](docs/scientific-contracts.md) for algorithms,
 mathematical assumptions and references.
+
+## Benchmarks and reproducibility
 
 ### Measured storage performance
 
