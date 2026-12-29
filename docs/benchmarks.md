@@ -111,7 +111,7 @@ and SciPy versions.
 ## Workflow diagrams
 
 The two vector schematics are authored in TikZ:
-[`workflow.tex`](workflow.tex) and [`contracts.tex`](contracts.tex).
+[`workflow.tex`](workflow.tex) and [`subspace-angle.tex`](subspace-angle.tex). The former shows illustrative three-dimensional block extraction; the latter depicts two planes sharing a line and their nonzero principal angle.
 Build with a TeX distribution containing TikZ and AMS math, then use
 `pdftocairo -svg` to convert the resulting PDFs. The repository SVGs
 retain the original view boxes and a 1600 px intrinsic width for

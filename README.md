@@ -2,10 +2,15 @@
 
 **Numerical verification for scientific data and simulation results.**
 
-Array Audit verifies whether two numerical results agree at a specified
-tolerance, even when the data are too large to load into memory. It is
-designed for regression testing of scientific software, solver changes,
-hardware ports and conversions between storage formats.
+When a solver is refactored, transferred to another architecture or run at
+a different precision, its output needs to be checked against a trusted
+reference. Comparing every entry is often expensive, and it is not always
+the right mathematical test.
+
+Array Audit takes the old and new results, checks the property that must
+remain unchanged, and returns a pass/fail decision plus a reproducible
+record of the evidence. It works with numerical data larger than available
+memory.
 
 ## Contents
 
@@ -18,31 +23,34 @@ hardware ports and conversions between storage formats.
 
 ## Overview
 
-An elementwise test alone is not always the appropriate criterion: equivalent
-eigenvectors may look different, and individually acceptable errors may
-accumulate into a violation of conservation. Array Audit implements three
-distinct mathematical tests to address these cases.
+### Choose the property that matters
+
+| Scientific situation | What must agree | Test |
+|---|---|---|
+| Port a solver to a different architecture, refactor it, or convert an array to another file format | Values at corresponding indices | [Pointwise verification](#pointwise-verification) |
+| Replace an eigensolver when a degenerate cluster permits arbitrary rotations of its eigenvectors | The invariant column space | [Invariant subspace verification](#invariant-subspace-verification) |
+| Compare cell masses or other additive quantities after a conservative update | The total, even if individual values change | [Conservation verification](#conservation-verification) |
 
 ### Input and output
 
-| Input | Output |
-|---|---|
-| Reference array or dataset | Pass/fail with explicit comparison policy |
-| Candidate array or dataset | Discrepancy measures and failure coordinates where applicable |
-| User-defined tolerance or rank threshold | JSON receipt with SHA-256 input fingerprints |
-
-Supported local formats: **NumPy, HDF5, Zarr and raw NetCDF**. The engine
-reads bounded blocks rather than materializing the full dataset.
+- **Input:** a reference and a candidate array or dataset, a selected comparison
+  mode, and its tolerance. Supported local formats are NumPy, HDF5, Zarr
+  and raw NetCDF.
+- **Output:** a machine-readable JSON receipt (verdict, numerical discrepancy,
+  input fingerprints and comparison policy) plus an exit status suitable for
+  automated regression testing. The pointwise mode also localizes failures.
 
 ### How it works
 
 <p align="center">
-  <img src="docs/workflow.svg" width="100%" alt="Array Audit reads blocks from two datasets, updates the selected numerical comparison state and produces a JSON receipt bound to the input fingerprints.">
+  <img src="docs/workflow.svg" width="100%" alt="Illustrative three-dimensional arrays A and B, magnified corresponding slices Aj and Bj, sequential numerical comparison and JSON receipt.">
 </p>
 
-The comparison state depends on the selected test. Input fingerprints bind
-the original containers; the data are not combined into a single full-size
-in-memory array.
+The diagram illustrates corresponding blocks of a three-dimensional field.
+The selected algorithm processes the blocks and accumulates its comparison
+state; it does not load both entire datasets. The exact block shape and state
+depend on the comparison mode. The receipt binds the input containers to
+the final verdict.
 
 
 ## Installation
@@ -54,15 +62,20 @@ pip install 'array-audit[all] @ git+https://github.com/andreaenea0/array-audit.g
 Python 3.10+ and NumPy are required. The `all` extra adds optional storage
 dependencies. No PyPI release is currently published.
 
+A first regression check, using two arrays in NPY format:
+
+```bash
+array-audit reference.npy candidate.npy --atol 1e-8 --rtol 1e-6 > audit.json
+```
+
+The command exits with status 0 if all values satisfy the tolerance and 1
+if any fail. In both cases the JSON records the numerical outcome; the
+reference and candidate files are read-only.
+
 ## Comparison methods
 
-<p align="center">
-  <img src="docs/contracts.svg" width="100%" alt="Three separate comparison contracts: pointwise tolerance and failure coordinates, invariant subspace angles, and exact conservation drift.">
-</p>
-
-Choose the contract according to what must remain invariant. Each test
-can be used independently; the examples below demonstrate why their
-verdicts need not agree.
+Each method tests a different property of the same pair of numerical
+results. The examples below show why their verdicts need not agree.
 
 ### Pointwise verification
 
@@ -122,6 +135,16 @@ For full-column-rank matrices $A,B\in\mathbb{C}^{N\times k}$, compare the
 orthogonal projectors onto their column spaces:
 
 $$ d(A,B)=\|P_A-P_B\|_2=\sin(\theta_{\max}). $$
+
+<p align="center">
+  <img src="docs/subspace-angle.svg" width="82%" alt="Two planes in three-dimensional space intersect along a common line. The principal vectors u and v are perpendicular to that line and form angle theta.">
+</p>
+
+*Geometric illustration in three dimensions. The two planes share a line
+(one principal angle is zero); the second angle between the orthogonal
+principal vectors is the largest principal angle. Identical subspaces have
+all principal angles equal to zero.*
+
 
 A joint tall-skinny QR compresses both matrices into a reduced system.
 Principal angles are evaluated there without constructing either

@@ -2,64 +2,78 @@
 \usepackage{amsmath,amssymb}
 \usetikzlibrary{arrows.meta,calc,decorations.pathreplacing,positioning}
 \ifdefined\pdfmapfile\pdfmapfile{+cm.map}\pdfmapfile{+cmextra.map}\pdfmapfile{+symbols.map}\fi
-\definecolor{ink}{HTML}{22333B}
-\definecolor{accent}{HTML}{256E8B}
-\definecolor{linegray}{HTML}{A9B6BC}
-\definecolor{pale}{HTML}{E8F0F3}
+\definecolor{navy}{HTML}{183848}
+\definecolor{blue}{HTML}{277B9A}
+\definecolor{sand}{HTML}{C46E40}
+\definecolor{grid}{HTML}{94A7AD}
 \begin{document}
-\begin{tikzpicture}[
-  font=\sffamily\small,text=ink,
-  arrow/.style={-{Latex[length=2.2mm]},draw=accent,line width=.85pt},
-  provenance/.style={-{Latex[length=1.8mm]},draw=linegray,densely dashed,line width=.65pt},
-  head/.style={font=\sffamily\bfseries\large},
-  note/.style={font=\sffamily\footnotesize,text=ink,align=center},
-  arr/.style={draw=linegray,line width=.45pt},
-]
-\fill[white] (-.15,-.25) rectangle (15.55,5.25);
-% Input arrays: visibly large but one small corresponding slab selected.
-\node[head] at (2.05,4.90) {Inputs};
-\node[head] at (7.55,4.90) {Streamed comparison};
-\node[head] at (13.05,4.90) {Receipt};
-\foreach \x/\lab in {.34/A,2.38/B}{
-  \foreach \i in {0,...,4}{
-    \foreach \j in {0,...,4}{
-      \pgfmathtruncatemacro{\shade}{8+5*mod(2*\i+3*\j,5)}
-      \fill[accent!\shade] (\x+.32*\i,2.58+.32*\j) rectangle ++(.30,.30);
-    }
-  }
-  \draw[arr] (\x,2.58) rectangle ++(1.58,1.58);
-  \fill[accent!68] (\x+.015,3.54) rectangle ++(1.55,.29);
-  \node at (\x+.79,4.41) {$\lab$};
+\begin{tikzpicture}[x=1cm,y=1cm,font=\rmfamily\large,text=navy,
+ flow/.style={-{Stealth[length=2.6mm,width=2mm]},line width=.8pt,draw=navy},
+ guide/.style={draw=grid,line width=.55pt,densely dashed},
+ mesh/.style={draw=grid,line width=.35pt}]
+\fill[white] (-.15,-.15) rectangle (15.9,5.25);
+% Two isometric array blocks, sampled slice highlighted on each.
+\newcommand{\volume}[3]{
+ \begin{scope}[shift={(#1,#2)},x={(.82cm,.10cm)},y={(-.36cm,.24cm)},z={(0cm,1cm)},scale=.68]
+   \fill[blue!8] (0,0,0)--(4,0,0)--(4,0,2.4)--(0,0,2.4)--cycle;
+   \fill[blue!16] (4,0,0)--(4,3,0)--(4,3,2.4)--(4,0,2.4)--cycle;
+   \fill[blue!5] (0,0,2.4)--(4,0,2.4)--(4,3,2.4)--(0,3,2.4)--cycle;
+   \foreach \i in {0,...,4}{
+     \draw[mesh] (\i,0,0)--(\i,0,2.4)--(\i,3,2.4);
+   }
+   \foreach \j in {0,...,3}{\draw[mesh] (4,\j,0)--(4,\j,2.4)--(0,\j,2.4);}
+   \foreach \k in {0,.6,1.2,1.8,2.4}{\draw[mesh] (0,0,\k)--(4,0,\k)--(4,3,\k);}
+   \fill[blue!55,opacity=.70] (0,0,1.2)--(4,0,1.2)--(4,3,1.2)--(0,3,1.2)--cycle;
+   \draw[blue,line width=1.1pt] (0,0,1.2)--(4,0,1.2)--(4,3,1.2);
+   \coordinate (#3near) at (4,0,1.2);
+   \coordinate (#3far) at (4,3,1.2);
+   \draw[navy,line width=.7pt] (0,0,0)--(4,0,0)--(4,3,0)--(4,3,2.4)--(0,3,2.4)--(0,0,2.4)--cycle;
+   \draw[navy,line width=.7pt] (0,0,2.4)--(4,0,2.4)--(4,3,2.4) (4,0,0)--(4,0,2.4);
+ \end{scope}
+ \node[anchor=east] at (#1-.90,#2+1.00) {$#3$};
 }
-\node[note] at (2.15,2.16) {Reference and candidate};
-\node[note] at (2.15,1.78) {NPY, HDF5, Zarr, NetCDF};
-\draw[arrow] (4.11,3.36)--(5.07,3.36);
-% Paired selected slabs represent bounded reads and changing state.
-\foreach \y/\lab in {3.55/A_j,3.12/B_j}{
-  \foreach \i in {0,...,3}{\fill[accent!65] (5.18+.31*\i,\y) rectangle ++(.28,.26);}
-  \node[anchor=west] at (6.48,\y+.13) {$\lab$};
+\volume{1.15}{3.05}{A}
+\volume{1.15}{.40}{B}
+
+\node[font=\rmfamily\small,anchor=west] at (3.30,4.91) {Reference array};
+\node[font=\rmfamily\small,anchor=west] at (3.30,2.28) {Candidate array};
+% A flat, magnified 4-by-3 slice; the orange cell is schematic.
+\newcommand{\slab}[3]{
+ \begin{scope}[shift={(#1,#2)}]
+   \foreach \i in {0,...,3}{\foreach \j in {0,...,2}{
+     \pgfmathtruncatemacro{\shade}{10+7*mod(\i*2+\j,5)}
+     \fill[blue!\shade] (.55*\i,.55*\j) rectangle ++(.55,.55);
+     \draw[mesh] (.55*\i,.55*\j) rectangle ++(.55,.55);
+   }}
+   \ifnum#3=1
+     \fill[sand!80] (1.10,.55) rectangle ++(.55,.55);
+     \draw[navy,line width=.35pt] (1.10,.55) rectangle ++(.55,.55);
+   \fi
+   \draw[navy,line width=.7pt] (0,0) rectangle (2.20,1.65);
+ \end{scope}
 }
-\node[note] at (5.90,2.68) {Current blocks};
+\draw[guide] (Afar)--(6.11,4.80);
+\draw[guide] (Anear)--(6.11,3.15);
+\draw[guide] (Bfar)--(6.11,2.17);
+\draw[guide] (Bnear)--(6.11,.52);
+\slab{6.11}{3.15}{0}
+\slab{6.11}{.52}{1}
 
-\node[draw=accent,line width=.85pt,inner sep=6pt,minimum width=24mm,minimum height=12mm,align=center] (update) at (9.02,3.36) {$s_{j+1}=F(s_j,A_j,B_j)$\\[-1pt]\footnotesize update state};
-\draw[arrow] (7.03,3.36)--(update.west);
-\draw[arrow] (update.east) -- (10.91,3.36);
-\draw[arrow] ([xshift=.65cm]update.north) -- ++(0,.23) -- node[above,font=\sffamily\footnotesize,inner sep=1pt] {next block} ++(-1.30,0) -- ([xshift=-.65cm]update.north);
+\node[anchor=west] at (8.50,3.98) {$A_j$};
+\node[anchor=west] at (8.50,1.35) {$B_j$};
+\draw[navy,line width=.65pt] (9.13,3.98)--(9.49,3.98)--(9.49,1.35)--(9.13,1.35);
+\fill[navy] (9.49,2.67) circle (1.25pt);
+\draw[flow] (9.49,2.67)--(10.03,2.67)--(10.03,4.11)--(10.43,4.11);
+\node[anchor=west,font=\rmfamily\large] at (10.72,4.11) {Apply selected algorithm};
+\node[anchor=west,font=\rmfamily\small] at (10.72,3.66) {Values, subspace or balance};
+\draw[flow] (12.52,3.40)--(12.52,2.99);
+\node[anchor=west,font=\rmfamily\large] at (10.72,2.73) {Update comparison state};
+\node[anchor=west,font=\rmfamily\small] at (10.72,2.29) {Repeat for $j=1,\ldots,m$};
+\draw[flow] (12.52,2.07)--(12.52,1.68);
+\node[anchor=west,font=\rmfamily\large] at (10.72,1.40) {JSON receipt};
+\node[anchor=west,font=\rmfamily\small] at (10.72,.96) {Verdict, discrepancy, tolerance};
+\node[anchor=west,font=\rmfamily\small] at (10.72,.61) {Input SHA-256 fingerprints};
 
-\node[note] at (9.13,2.43) {Test and tolerance};
-\node[note] at (9.13,2.08) {Bounded numeric buffers};
-% JSON-like receipt, typographic rather than decorative.
-\node[anchor=west,align=left,font=\ttfamily\small] (out) at (10.91,3.36) {\{\phantom{xx}\\[2pt]
-\quad "passed": true,\\
-\quad "reason": "compared",\\
-\quad "reference": \ldots,\\
-\quad "candidate": \ldots\\[2pt]
-\}};
-\node[note] at (13.10,1.79) {JSON receipt (excerpt)};
-\draw[provenance] (2.15,1.50)--(2.15,.85)--(13.10,.85)--(13.10,1.45);
-\node[fill=white,inner sep=4pt,font=\sffamily\small,text=ink] at (7.62,.85) {Input container fingerprints establish provenance};
-\draw[linegray,line width=.5pt] (.34,4.59)--(3.96,4.59);
-\draw[linegray,line width=.5pt] (5.18,4.59)--(10.24,4.59);
-\draw[linegray,line width=.5pt] (11.18,4.59)--(15.03,4.59);
+\node[font=\rmfamily\small] at (7.10,.10) {Corresponding block pair $j$ (illustrative 3-D case).};
 \end{tikzpicture}
 \end{document}

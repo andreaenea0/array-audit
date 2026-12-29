@@ -1,0 +1,30 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{arrows.meta,calc}
+\ifdefined\pdfmapfile\pdfmapfile{+cm.map}\pdfmapfile{+cmextra.map}\pdfmapfile{+symbols.map}\fi
+\definecolor{navy}{HTML}{183848}
+\definecolor{blue}{HTML}{277B9A}
+\definecolor{sand}{HTML}{C46E40}
+\begin{document}
+\begin{tikzpicture}[x={(1.32cm,.15cm)},y={(-.57cm,.35cm)},z={(0cm,1.05cm)},
+ font=\rmfamily\large,text=navy,
+ v/.style={-{Stealth[length=2.7mm,width=2mm]},line width=1.2pt}]
+\coordinate (O) at (0,0,0);
+\coordinate (U) at (0,2.1,0);
+\coordinate (V) at (0,{2.1*cos(48)},{2.1*sin(48)});
+% Two 2-D subspaces meet along the x axis.
+\fill[blue!13,opacity=.82] (-2.4,-1.85,0)--(2.4,-1.85,0)--(2.4,2.1,0)--(-2.4,2.1,0)--cycle;
+\draw[blue,line width=.8pt] (-2.4,-1.85,0)--(2.4,-1.85,0)--(2.4,2.1,0)--(-2.4,2.1,0)--cycle;
+\fill[sand!17,opacity=.62] (-2.4,{-1.85*cos(48)},{-1.85*sin(48)})--(2.4,{-1.85*cos(48)},{-1.85*sin(48)})--(2.4,{2.1*cos(48)},{2.1*sin(48)})--(-2.4,{2.1*cos(48)},{2.1*sin(48)})--cycle;
+\draw[sand,line width=.8pt] (-2.4,{-1.85*cos(48)},{-1.85*sin(48)})--(2.4,{-1.85*cos(48)},{-1.85*sin(48)})--(2.4,{2.1*cos(48)},{2.1*sin(48)})--(-2.4,{2.1*cos(48)},{2.1*sin(48)})--cycle;
+\draw[navy,densely dashed,line width=.8pt] (-2.65,0,0)--(2.65,0,0);
+\draw[v,blue] (O)--(U) node[anchor=south east] {$u$};
+\draw[v,sand] (O)--(V) node[anchor=south east] {$v$};
+\draw[navy,line width=.9pt,domain=0:48,samples=35,variable=\t] plot (0,{1.12*cos(\t)},{1.12*sin(\t)});
+\node[anchor=east,text=navy] at (0,{1.24*cos(24)},{1.24*sin(24)}) {$\theta$};
+\fill[navy] (O) circle (1.3pt);
+\node[anchor=north west,text=blue] at (2.43,-1.85,0) {$\operatorname{span}(A)$};
+\node[anchor=south west,text=sand] at (2.43,{2.1*cos(48)},{2.1*sin(48)}) {$\operatorname{span}(B)$};
+\node[anchor=west,font=\rmfamily\small] at (2.69,0,0) {common line};
+\end{tikzpicture}
+\end{document}
