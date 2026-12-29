@@ -1,139 +1,125 @@
 # Array Audit
 
-**Reproducible numerical regression for scientific computing.**
+**Numerical regression at the level where equivalence is defined.**
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
+Two eigensolvers can return entirely different eigenvectors while computing the
+same degenerate eigenspace. Conversely, a field can satisfy every pointwise
+tolerance while violating a conserved integral.
 
-Array Audit checks whether two numerical arrays agree, exactly or to a
-specified tolerance, while reading bounded blocks of the data. A JSON receipt
-binds the original containers, the logical array bits, the comparison policy
-and the location of any regressions.
+Array Audit distinguishes these cases with three comparison modes. Each reads
+local scientific data in bounded blocks and records the input fingerprints,
+comparison policy and numerical result in a JSON receipt.
 
-The purpose is to make numerical verification reproducible across solver
-refactors, hardware ports and scientific storage formats.
+![Method: two input arrays are read in bounded blocks, then compared by values, invariant subspace or exact sum.](docs/method.svg)
 
-![Three-panel numerical regression example: analytical heat field, small precision errors and one precisely localized injected regression.](docs/heat-diffusion.svg)
+| Comparison | Mathematical object | Method |
+|---|---|---|
+| Values | Indexed field | Certified pointwise tolerance; canonical bit fingerprint |
+| Subspace | Column space in a common Euclidean basis | Joint tall-skinny QR and principal angles |
+| Balance | Unweighted sum of stored cell quantities | Exact binary accumulator and rational threshold |
 
-*Central slice of a manufactured heat-equation solution. The injected error
-is localized by the actual audit, not by a model-generated illustration.*
+## A case ordinary array comparison cannot resolve
 
-## Design
+On a 64 × 64 finite-difference Dirichlet Laplacian, the two modes
+`sin(πx)sin(2πy)` and `sin(2πx)sin(πy)` share an eigenvalue. An independent
+sparse eigensolver can return a rotated basis. The regression test must compare
+the invariant subspace rather than the individual columns.
 
-- **Certified numerical decisions.** The exact mathematical predicate
-  `|candidate - reference| <= atol + rtol * |reference|` is evaluated using
-  outward-rounded intervals and an exact rational fallback for ambiguous
-  binary floating-point cases. Integer differences are exact, including
-  64-bit limits.
-- **Two fingerprints.** Container SHA-256 binds the original data. A separate
-  canonical bit fingerprint identifies the decoded array independently of
-  storage order, chunking or format.
-- **Localization.** Failure coordinates, bounding box, consecutive C-order
-  runs, exact/tolerance counts, error bounds and finite ULP distance.
-- **Regression contracts.** Named comparisons with independent tolerances,
-  variable selectors and rectangular regions in the original index space.
-- **Bounded comparison buffers.** Local NPY, HDF5, Zarr and raw NetCDF, with
-  no full-array materialization by the comparison engine.
+| Numerical solution | Pointwise failures | Largest principal sine | Subspace verdict |
+|---|---:|---:|---|
+| Same operator, independent eigensolver | 8,192 / 8,192 | 3.02 × 10⁻¹⁴ | PASS |
+| Perturbed operator, potential 25x | 8,192 / 8,192 | 0.17827 | FAIL |
 
-The [numerical method](docs/numerical-method.md) specifies the interval proof,
-fingerprint construction and limits. Array Audit does not validate scientific
-models, infer coordinate alignment or select tolerances on the user's behalf.
+Both solutions have eigenproblem residual below 3 × 10⁻¹¹. The dense SciPy
+principal-angle oracle agrees with the streamed result within 10⁻¹².
+The thresholds were absolute pointwise 10⁻⁶, relative 10⁻⁵, and maximum
+principal sine 10⁻⁶.
+
+A second example is a periodic, exactly representable cell-mass update:
+all 4,096 values in a coherently biased result pass a pointwise threshold of
+10⁻⁸, but their exact sum drifts by 2⁻¹⁸, exceeding the independently
+specified conservation budget of 10⁻⁷.
+
+Reproduce both experiments with
+[`examples/eigenmode_contract.py`](examples/eigenmode_contract.py).
+[Mathematical methods and limitations](docs/scientific-contracts.md).
 
 ## Installation
 
-Install from this repository (not yet a PyPI publication):
-
-```bash
-pip install git+https://github.com/andreaenea0/array-audit.git
-array-audit reference.npy candidate.npy --atol 1e-8 --rtol 1e-6 > audit.json
-```
-
-All optional scientific formats:
+Python 3.10+; MIT license. Install from GitHub:
 
 ```bash
 pip install 'array-audit[all] @ git+https://github.com/andreaenea0/array-audit.git'
 ```
 
-From a local checkout, use `pip install '.[all]'`.
+NumPy is the only required dependency. HDF5, Zarr and classic NetCDF support
+are optional. No PyPI release is currently published.
 
-| Input | Selector | Dependency |
-|---|---|---|
-| NumPy `.npy` | none | NumPy |
-| HDF5 `.h5` / `.hdf5` | dataset path | h5py |
-| Zarr v2/v3 local `.zarr` | dataset path or root array | zarr |
-| NetCDF `.nc`, classic CDF-1/2 or HDF5-based | raw variable path | SciPy / h5py |
-
-NetCDF comparisons use the stored numeric values. CF scaling, masks, units
-and coordinate alignment require explicit handling before comparing physical
-quantities. Arrays must have identical shape and dtype, including byte order.
-
-## Use
-
-Cross-format comparison and a region audit:
+## Usage
 
 ```bash
-array-audit simulation.h5 accelerated.zarr \
-  --reference-dataset /results/temperature \
-  --candidate-dataset /temperature \
-  --atol 5e-7 --rtol 1e-6 --region 0:32,64:128,64:128
+# Indexed numerical field, tolerance relative to the reference.
+array-audit reference.npy candidate.npy --atol 1e-8 --rtol 1e-6
+
+# Invariant eigenspace; columns span the chosen degenerate cluster.
+array-audit subspace reference.npy candidate.h5 \
+  --candidate-dataset /eigenvectors --max-sin 1e-6 --chunk-rows 4096
+
+# Exact unweighted balance, including mixed real dtypes.
+array-audit balance mass_before.npy mass_after.zarr \
+  --candidate-dataset /mass --atol 1e-7
+
+# Named pointwise comparisons, separate policies and regions.
+array-audit suite policy.json
 ```
 
-Python API:
+The Python API exposes `array_audit.compare`,
+`array_audit_contracts.compare_subspace` and
+`array_audit_contracts.compare_balance`. See [usage](docs/usage.md) for
+variable selectors, region coordinates and structured receipt fields.
 
-```python
-from pathlib import Path
-from array_audit import compare
+Exit codes: 0 pass, 1 regression or numerical rank/shape failure, 2 invalid
+input or execution error. Subspace input shape errors are invalid inputs.
 
-receipt = compare(
-    Path("reference.npy"), Path("candidate.npy"),
-    atol=1e-8, rtol=1e-6, chunk_elements=262144,
-)
-assert receipt["passed"], receipt["statistics"]["first_tolerance_mismatch"]
-```
+## Numerical basis
 
-For multi-field or region-specific tolerances, save a
-[JSON regression contract](docs/usage.md#regression-contracts) and run:
+The pointwise mode uses outward-rounded intervals and exact rational
+fallback for ambiguous binary floating-point comparisons. Its bit fingerprint
+is canonical across storage order and format. The balance mode computes
+exact dyadic sums, including subnormals, integer extremes and cancellation.
 
-```bash
-array-audit suite policy.json > suite-receipt.json
-```
+The subspace mode compresses both tall matrices through a common orthogonal
+factor and evaluates principal angles in the compressed space, including
+complex bases. It does not construct an ambient-dimensional projector. Its
+angles and rank estimates are floating-point quantities, not certified
+bounds. A user must choose the physically meaningful cluster, common row
+basis and tolerances.
 
-Exit status is 0 for pass, 1 for a numerical or shape/dtype mismatch, and 2
-for an invalid input or execution error. See the [usage reference](docs/usage.md)
-for exact nonfinite semantics, region coordinates and receipt fields.
-
-## Evidence
-
-| Benchmark | Observed result |
+| Additional benchmark | Observed result |
 |---|---|
-| Manufactured 3-D heat solution, 8,388,608 values | All tolerance checks pass; one artificial defect precisely located |
-| Public NCEP reanalysis, 3,869,000 packed values | NetCDF → NPY → HDF5/Zarr: exact values and identical logical bit fingerprint; 60 artificial Kelvin regressions localized |
-| 33,554,432-element HDF5 field, 128 MiB per array | 96 tolerance failures in both methods; 64.1 MiB peak process RSS for Array Audit versus 693.5 MiB for eager NumPy |
+| Public NCEP reanalysis, 3,869,000 packed values | NetCDF → NPY → HDF5/Zarr: identical logical bit fingerprint; 60 artificial defects located |
+| HDF5 field, 33,554,432 elements | Both methods detect 96 defects; peak process RSS 64.1 MiB streamed vs 693.5 MiB eager NumPy |
 
-The HDF5 benchmark is a single Linux CPU run. Eager NumPy took 0.62 s and only
-counted failures; Array Audit took 1.56 s and also fingerprinted, certified and
-localized them. These are measurements of a specified synthetic workload, not
-a universal speed claim.
+The HDF5 run is a single Linux CPU measurement: eager NumPy 0.62 s (counts
+only), Array Audit 1.56 s (fingerprints, certifies and localizes). Neither is
+a universal speed claim. See [benchmark methods](docs/benchmarks.md) and
+[pointwise numerical method](docs/numerical-method.md).
 
-All scripts, source data provenance, exact comparison configurations and
-measurement conditions are in [benchmarks](docs/benchmarks.md). The public
-reanalysis source is fetched separately; no modified dataset is redistributed.
+## Scope
 
-## Verification
+All inputs are local. Raw NetCDF values are not automatically CF-decoded;
+coordinate alignment, physical weights, units, generalized inner products and
+model validity remain the caller's responsibility. The balance of an
+unweighted sum is meaningful only if the stored values represent the
+intended additive quantity. An invariant subspace comparison does not imply
+a valid eigenvalue, convergence or physical solution.
+
+## Reproducibility
 
 ```bash
 pip install '.[all]'
 python -m unittest -v
+PYTHONPATH=. python examples/eigenmode_contract.py --out /tmp/array-audit-example
 ```
 
-Tests include independent rational and integer oracles, randomized IEEE bit
-patterns, boundary/overflow/subnormal cases, chunk invariance, storage
-round-trips, variable selectors, nonfinite values, exact 64-bit integer
-differences, regional coordinates and malformed contracts.
-
-The source is MIT licensed. No accuracy or convergence claim is implied by
-a passing numerical regression.
-
-See [contributing](CONTRIBUTING.md) for numerical test and reproducibility
-standards. For research use, cite the software version and commit using
-[CITATION.cff](CITATION.cff).
+See [contributing](CONTRIBUTING.md) and [citation](CITATION.cff).

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "array-audit"
-version = "0.3.0"
-description = "Certified numerical regression and storage-independent fingerprints for scientific arrays"
+version = "0.4.0"
+description = "Out-of-core numerical regression, conservation, and invariant subspace comparison"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -32,7 +32,7 @@ Repository = "https://github.com/andreaenea0/array-audit"
 Issues = "https://github.com/andreaenea0/array-audit/issues"
 
 [tool.setuptools]
-py-modules = ["array_audit", "array_audit_diagnostics", "array_audit_tolerance", "array_audit_suite"]
+py-modules = ["array_audit", "array_audit_diagnostics", "array_audit_tolerance", "array_audit_suite", "array_audit_contracts", "array_audit_subspace", "array_audit_balance"]
 
 [tool.ruff]
 target-version = "py310"

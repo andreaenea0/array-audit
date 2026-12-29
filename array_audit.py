@@ -18,7 +18,7 @@ import numpy as np
 from array_audit_diagnostics import Diagnostics
 from array_audit_tolerance import certified_float_close
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 
 def fingerprint(path: Path) -> tuple[str, tuple[int, ...]]:
@@ -46,7 +46,13 @@ def snapshot_stamp(path: Path) -> tuple[int, ...]:
     return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
 
 
-def open_array(path: Path) -> np.ndarray:
+def _supported_dtype(dtype, allow_complex):
+    if allow_complex and dtype.kind == "c":
+        return dtype.itemsize in (8, 16)
+    return dtype.kind in "biuf" and dtype.itemsize <= 8
+
+
+def open_array(path: Path, *, allow_complex=False) -> np.ndarray:
     if path.suffix.lower() != ".npy" or not path.is_file():
         raise ValueError("expected an existing local .npy file")
     array = np.load(path, mmap_mode="r", allow_pickle=False)
@@ -54,7 +60,7 @@ def open_array(path: Path) -> np.ndarray:
         if hasattr(array, "close"):
             array.close()
         raise ValueError("expected a single NPY array, not an archive")
-    if array.dtype.kind not in "biuf" or array.dtype.itemsize > 8:
+    if not _supported_dtype(array.dtype, allow_complex):
         raise ValueError(
             "only bool, <=64-bit integer and <=64-bit real floating arrays are supported"
         )
@@ -140,13 +146,13 @@ class _NetCDFClassicView:
         return np.array(self.file.variables[self.name].data[index], copy=True)
 
 
-def _open_source(stack, path, dataset):
+def _open_source(stack, path, dataset, *, allow_complex=False):
     path = Path(path)
     if path.suffix.lower() == ".npy":
         if dataset is not None:
             raise ValueError("NPY inputs do not take a dataset selector")
         before = snapshot_stamp(path)
-        array = open_array(path)
+        array = open_array(path, allow_complex=allow_complex)
         digest, stamp = fingerprint(path)
 
         def restamp():
@@ -249,7 +255,7 @@ def _open_source(stack, path, dataset):
         }
     else:
         raise ValueError("expected a local .npy, .h5, .hdf5, .hdf, .nc or .zarr input")
-    if array.dtype.kind not in "biuf" or array.dtype.itemsize > 8:
+    if not _supported_dtype(array.dtype, allow_complex):
         raise ValueError(
             "only bool, <=64-bit integer and <=64-bit real floating arrays are supported"
         )
@@ -586,13 +592,17 @@ def _compare_open(
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    if argv and argv[0] in ("subspace", "balance"):
+        from array_audit_contracts import contract_main
+
+        return contract_main(argv[0], argv[1:])
     if argv and argv[0] == "suite":
         from array_audit_suite import suite_main
 
         return suite_main(argv[1:])
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog="Run array-audit suite POLICY.json to audit multiple named fields/regions.",
+        epilog="Modes: suite (named fields), subspace (principal angles), balance (exact global sum).",
     )
     parser.add_argument("reference", type=Path)
     parser.add_argument("candidate", type=Path)

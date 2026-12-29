@@ -133,3 +133,22 @@ Tests include mismatches at chunk boundaries, Fortran storage order,
 NaN/infinities, signed zero, int64 and uint64 limits, extreme floats,
 subnormals, scalars and empty arrays, shape/dtype mismatch, malformed inputs, CLI exit status, cross-format equivalence, compressed HDF5,
 Zarr v2/v3 local stores, selectors and bounded C-order blocks.
+
+## Invariant spaces and additive balances
+
+Use `array-audit subspace REF CAND --max-sin T` for two equal-shape,
+full-column-rank matrices of real or complex eigenvectors in a common
+Euclidean row basis. The optional `--rank-rtol` (default 1e-12) is a
+relative numerical rank guard, and `--chunk-rows` controls row reads.
+The receipt contains principal sines, angles, maximum sine, projector
+Frobenius distance, ranks and the working dtype.
+
+Use `array-audit balance REF CAND --atol T --rtol R` to compare exact
+unweighted sums of finite stored values. Different real dtypes are allowed
+on the same shape. Reported exact quantities use string mantissas and
+binary exponents. The balance threshold is relative to the reference sum,
+not individual entries.
+
+Both modes support the same local dataset selectors as pointwise comparisons;
+they bind the original containers and policy. See
+[scientific contracts](scientific-contracts.md) for mathematics and limits.
