@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "array-audit"
-version = "0.4.0"
+version = "0.4.1"
 description = "Out-of-core numerical regression, conservation, and invariant subspace comparison"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -22,6 +22,7 @@ classifiers = [
 hdf5 = ["h5py>=3.10,<4"]
 zarr = ["zarr>=3.0,<4"]
 netcdf = ["scipy>=1.11,<2", "h5py>=3.10,<4"]
+figures = ["matplotlib>=3.8,<4", "scipy>=1.11,<2"]
 all = ["h5py>=3.10,<4", "zarr>=3.0,<4", "scipy>=1.11,<2"]
 
 [project.scripts]
@@ -32,6 +33,7 @@ Repository = "https://github.com/andreaenea0/array-audit"
 Issues = "https://github.com/andreaenea0/array-audit/issues"
 
 [tool.setuptools]
+package-dir = {"" = "src"}
 py-modules = ["array_audit", "array_audit_diagnostics", "array_audit_tolerance", "array_audit_suite", "array_audit_contracts", "array_audit_subspace", "array_audit_balance"]
 
 [tool.ruff]

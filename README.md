@@ -1,5 +1,7 @@
 # Array Audit
 
+![One space, many bases: analytic and independently computed numerical eigenvectors surrounding their common invariant spectral density.](docs/eigenmode-cover.png)
+
 **Numerical regression at the level where equivalence is defined.**
 
 Two eigensolvers can return entirely different eigenvectors while computing the
@@ -9,8 +11,6 @@ tolerance while violating a conserved integral.
 Array Audit distinguishes these cases with three comparison modes. Each reads
 local scientific data in bounded blocks and records the input fingerprints,
 comparison policy and numerical result in a JSON receipt.
-
-![Method: two input arrays are read in bounded blocks, then compared by values, invariant subspace or exact sum.](docs/method.svg)
 
 | Comparison | Mathematical object | Method |
 |---|---|---|
@@ -40,7 +40,7 @@ all 4,096 values in a coherently biased result pass a pointwise threshold of
 10⁻⁸, but their exact sum drifts by 2⁻¹⁸, exceeding the independently
 specified conservation budget of 10⁻⁷.
 
-Reproduce both experiments with
+The cover depicts the measured eigenproblem: two orthonormal bases and their shared projector density. The signed mode fields and invariant density use the computed arrays. Reproduce both experiments with
 [`examples/eigenmode_contract.py`](examples/eigenmode_contract.py).
 [Mathematical methods and limitations](docs/scientific-contracts.md).
 
@@ -119,7 +119,7 @@ a valid eigenvalue, convergence or physical solution.
 ```bash
 pip install '.[all]'
 python -m unittest -v
-PYTHONPATH=. python examples/eigenmode_contract.py --out /tmp/array-audit-example
+python examples/eigenmode_contract.py --out /tmp/array-audit-example
 ```
 
 See [contributing](CONTRIBUTING.md) and [citation](CITATION.cff).

@@ -79,7 +79,7 @@ regression decisions and file fingerprints, not invention of exact summation.
 Run the independent finite-difference eigenproblem and conservative periodic
 cell-mass update:
 
-    PYTHONPATH=. python examples/eigenmode_contract.py --out /tmp/array-audit-example
+    python examples/eigenmode_contract.py --out /tmp/array-audit-example
 
 The eigenproblem is analytic discrete sine modes versus independent SciPy
 ARPACK sparse solver, not artificial relabeling of a single solver result.

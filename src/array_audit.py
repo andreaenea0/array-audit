@@ -18,7 +18,7 @@ import numpy as np
 from array_audit_diagnostics import Diagnostics
 from array_audit_tolerance import certified_float_close
 
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 
 
 def fingerprint(path: Path) -> tuple[str, tuple[int, ...]]:

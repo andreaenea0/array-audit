@@ -12,8 +12,6 @@ import numpy as np
 
 from array_audit import compare
 
-SCRIPT = Path(__file__).with_name("array_audit.py")
-
 
 class AuditTests(unittest.TestCase):
     def setUp(self):
@@ -30,7 +28,7 @@ class AuditTests(unittest.TestCase):
 
     def cli(self, *args):
         return subprocess.run(
-            [sys.executable, str(SCRIPT), str(self.a), str(self.b), *args],
+            [sys.executable, "-m", "array_audit", str(self.a), str(self.b), *args],
             capture_output=True,
             text=True,
         )

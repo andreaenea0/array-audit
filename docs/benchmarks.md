@@ -27,10 +27,10 @@ python -m unittest -v
 ```
 
 The optional HDF5/Zarr cases require `pip install '.[all]'`; otherwise
-they are skipped. The direct script invocation remains supported:
+they are skipped. Run the installed module directly:
 
 ```bash
-python array_audit.py reference.npy candidate.npy
+python -m array_audit reference.npy candidate.npy
 ```
 
 ## Measured storage benchmark
@@ -89,3 +89,21 @@ and the [xarray tutorial data repository](https://github.com/pydata/xarray-data)
 The original file is not bundled or redistributed here. No affiliation or
 endorsement is implied.
 
+
+## Editorial eigenmode figure
+
+The repository cover uses the analytic and independently computed sparse
+eigensolver modes from the 64 × 64 finite-difference experiment. The central
+surface is the diagonal density of their common orthogonal projector,
+normalized to its maximum; the side fields share a signed color scale.
+The graphic is reproducible with Matplotlib:
+
+```bash
+pip install '.[all,figures]'
+python examples/eigenmode_contract.py --out /tmp/array-audit-example
+python examples/plot_eigenmode_cover.py /tmp/array-audit-example docs/eigenmode-cover.png
+```
+
+The cover uses Cormorant Garamond when installed; rendering on other systems
+may use the Matplotlib fallback font. Solver bases and the near-zero
+angle can vary with BLAS and SciPy versions.
