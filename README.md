@@ -1,60 +1,121 @@
 # Array Audit
 
-A compact command-line tool for comparing numerical results stored in NumPy
-`.npy` arrays. Its purpose is to make local numerical regression checks
-reproducible: a comparison emits a JSON receipt with content digests, exact
-and tolerance match counts, error bounds and the first mismatching coordinate.
+**Numerical regression checks that scale from a NumPy array to a scientific data store.**
 
-Typical uses include independent re-runs of a simulation, checking a
-scientific implementation after an optimization, and comparing CPU and
-accelerator outputs when those outputs are available as files. The program
-itself is a CPU-only reader. It does not need a GPU, network, or external
-service, and it never writes to the input arrays.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
+[![Formats](https://img.shields.io/badge/formats-NPY%20%7C%20HDF5%20%7C%20Zarr-4b8663.svg)](#data-formats)
 
-This is a small practical utility, not a new numerical comparison algorithm.
-It builds on NumPy's memory-mapped arrays and documented
+Compare two numerical results **without loading both full arrays into memory**.
+Get a deterministic, machine-readable receipt of what matched, what failed,
+where the first discrepancy occurred and which exact input containers were
+audited.
+
+A useful check after changing a simulation solver, porting CPU code to a GPU,
+changing storage formats or optimizing a large numerical pipeline.
+
+| Instead of | Array Audit provides |
+|---|---|
+| A single all-close boolean | Exact and tolerance counts, maximum errors, first mismatching coordinate |
+| Copying large datasets into RAM | Bounded-buffer iteration over native files and datasets |
+| An undocumented tolerance | A receipt binding the data fingerprints, tolerance and numerical environment |
+| Manually interpreting NaN/Inf or large integers | Explicit nonfinite semantics and exact integer differences |
+
+Array Audit is a small practical utility, not a new numerical comparison
+algorithm or a proof of physical correctness. Its tolerance follows the
 [reference-based closeness convention](https://numpy.org/doc/stable/reference/generated/numpy.isclose.html).
 
 ## Quick start
 
-Tested with Python 3.12 and NumPy 2.3.5. A working NumPy installation is the
-only runtime dependency.
+Install from this repository (not a PyPI publication):
+
+```bash
+pip install git+https://github.com/andreaenea0/array-audit.git
+array-audit reference.npy candidate.npy --atol 1e-8 --rtol 1e-6 > audit.json
+```
+
+For a local checkout, `pip install .`; for optional scientific formats:
+
+```bash
+pip install '.[all]'
+```
+
+### Data formats
+
+| Format | Selector | Dependency |
+|---|---|---|
+| NumPy `.npy` | none | NumPy |
+| HDF5 `.h5` / `.hdf5` | internal dataset path | h5py |
+| Zarr `.zarr` local directory, v2/v3 | internal dataset path, or root array | zarr |
+
+Compare across formats without a conversion step:
+
+```bash
+array-audit simulation.h5 accelerated.zarr \
+  --reference-dataset /results/temperature \
+  --candidate-dataset /temperature --atol 5e-7 --rtol 1e-6
+```
+
+### Python API
+
+```python
+from pathlib import Path
+from array_audit import compare
+
+receipt = compare(
+    Path("reference.npy"), Path("candidate.npy"),
+    atol=1e-8, rtol=1e-6, chunk_elements=262144,
+)
+assert receipt["passed"], receipt["statistics"]["first_tolerance_mismatch"]
+```
+
+### Scientific example: 3-D heat diffusion
+
+Run the manufactured-solution example, using an analytic heat-equation
+eigenmode evaluated in two floating-point precisions and stored as float32:
+
+```bash
+python examples/heat_diffusion.py --shape 128 256 256 --chunk-elements 262144
+```
+
+The example verifies an acceptable numerical difference on the 3-D field,
+then injects one known error and checks its exact coordinate. Each array is
+32 MiB at the default shape. The data are synthetic with a known physical
+solution, not experimental data or a performance comparison against other
+tools. In a reference run (Python 3.12.16, NumPy 2.3.5, Linux CPU), all
+8,388,608 values passed the stated tolerance, despite a maximum absolute
+error of 2.38 × 10⁻⁷; the injected error was the only tolerance failure at
+`[64, 128, 128]`. The script prints timings on your hardware.
+
+### Tests
+
+```bash
+python -m unittest -v
+```
+
+The optional HDF5/Zarr cases require `pip install '.[all]'`; otherwise
+they are skipped. The direct script invocation remains supported:
 
 ```bash
 python array_audit.py reference.npy candidate.npy
-python array_audit.py reference.npy candidate.npy --atol 1e-8 --rtol 1e-6 > comparison.json
-python array_audit.py reference.npy candidate.npy --equal-nan --chunk-elements 100000
-python -m unittest -v test_array_audit.py
 ```
-
-Try an entirely synthetic example:
-
-```python
-import numpy as np
-
-reference = np.array([[1.0, 0.0], [3.0, 4.0]])
-candidate = reference.copy()
-candidate[1, 0] += 1e-7
-np.save("reference.npy", reference)
-np.save("candidate.npy", candidate)
-```
-
-The exact check returns exit status 1 and reports the first mismatch at
-`[1, 0]`. With `--atol 1e-6` it returns 0 even though the exact mismatch
-remains visible in the receipt. This separation is useful because tolerance
-acceptance does not establish exact numerical equivalence.
 
 ## Defined comparison semantics
 
-- Inputs must be two existing single-array NPY files with identical shape
-  and dtype (including byte order). Supported types are bool, real floating
-  point up to 64 bits, and integers up to 64 bits. Complex, object, structured,
-  extended floating-point types, and NPZ archives are rejected. There is no
-  broadcasting, type promotion between inputs, or pickle loading.
+- Two selected arrays must have identical shape and dtype (including byte
+  order); formats and physical chunking may differ. Supported types are bool,
+  real floating point up to 64 bits, and integers up to 64 bits. Complex,
+  object, structured, extended floating-point types and NPZ archives are
+  rejected. No broadcasting, type promotion between inputs or pickle loading.
+  HDF5 selectors must identify local hard-linked datasets; virtual and
+  external storage are excluded. Zarr supports local directory stores only.
 - Corresponding finite values are exact matches if they compare numerically
   equal. Both signed zeros compare equal; this is **not** a bitwise equality
-  test. SHA-256 covers whole NPY files, including their headers, storage order
-  and byte representation.
+  test. SHA-256 covers whole NPY or HDF5 files including headers and storage
+  representation. For Zarr it binds the sorted relative file names and SHA-256
+  of every regular file in the store, with length framing and a versioned
+  domain prefix. The selected dataset is stored separately in the receipt.
+  These are container fingerprints, not cross-format logical-value hashes.
 - For finite pairs, a tolerance match satisfies
   `abs(candidate - reference) <= atol + rtol * abs(reference)`. Both
   tolerances default to zero. This condition is intentionally asymmetric.
@@ -105,17 +166,18 @@ values match.
 
 ## Limits and safety
 
-Memory-mapped input and buffered iteration avoid materializing both full
-arrays. Temporary array memory is proportional to the requested chunk
-size; the OS may cache file pages. File hashing performs an additional
-sequential read per input. The integer comparison uses a Python loop over
+Memory-mapped NPY and bounded rectangular HDF5/Zarr reads avoid
+materializing both full arrays. The comparison's temporary buffers scale
+with the requested element limit. Storage libraries may decompress or cache
+whole on-disk chunks; OS page cache and Zarr file inventories may add memory.
+Container hashing performs an additional sequential read of each input
+file/store. Local Zarr directories containing symlinks are rejected. The integer comparison uses a Python loop over
 mismatches to preserve exact differences, so dense mismatching integer
 arrays are slower than a vectorized float comparison. No performance
 claim is made beyond bounded-sized buffers.
 
-Inputs must remain immutable for the duration of a run. File identity
-and modification timestamps are checked to detect obvious concurrent
-changes; this is not a transactional snapshot or a defence against a
+Inputs must remain immutable for the duration of a run. File identity and modification timestamps (and Zarr file inventories) are
+checked to detect obvious concurrent changes; this is not a transactional snapshot or a defence against a
 writer deliberately changing data during the run. A receipt says nothing
 about whether a tolerance is scientifically justified. It does not establish
 algorithmic correctness, numerical convergence, agreement in physical
@@ -123,5 +185,5 @@ units, or hardware independence.
 
 Tests include mismatches at chunk boundaries, Fortran storage order,
 NaN/infinities, signed zero, int64 and uint64 limits, extreme floats,
-subnormals, scalars and empty arrays, shape/dtype mismatch, malformed
-inputs, and CLI exit status.
+subnormals, scalars and empty arrays, shape/dtype mismatch, malformed inputs, CLI exit status, cross-format equivalence, compressed HDF5,
+Zarr v2/v3 local stores, selectors and bounded C-order blocks.
